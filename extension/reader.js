@@ -1,0 +1,171 @@
+// Reads one group from the open WhatsApp Web tab and turns it into plain data.
+// It contacts no server and sends no chat message. The only outgoing action is older(),
+// which asks the user's own phone for older messages of the chosen group.
+window.chatRecapReader = (() => {
+  const PAUSE = 4000;          // between two requests to the phone
+  const PATIENCE = 60000;      // how long to wait for the phone to answer
+  const MAX_REQUESTS = 1000;
+  const SAMPLE = 100;          // unflagged messages checked for missed reactions
+
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const key = x => (x && (x._serialized || x.$1)) || (typeof x === 'string' ? x : '');
+  const mod = name => window.require(name);
+  const store = () => mod('WAWebCollections');
+  const attempt = (f, fallback) => { try { return f() ?? fallback; } catch { return fallback; } };
+
+  const title = c => c.formattedTitle || c.name || '';
+  const all = chat => chat.msgs.getModelsArray();
+  const oldest = chat => all(chat).reduce((t, m) => Math.min(t, m.t || Infinity), Infinity);
+  const groups = () => store().Chat.getModelsArray().filter(c => key(c.id).endsWith('@g.us')).map(chat => ({ title: title(chat), chat }));
+
+  // Load what this browser already holds.
+  async function local(chat, since) {
+    const { loadEarlierMsgs } = mod('WAWebChatLoadMessages');
+    while (oldest(chat) > since) {
+      const state = chat.msgs.msgLoadState;
+      if (state && state.noEarlierMsgs) state.noEarlierMsgs = false;
+      const before = all(chat).length;
+      const got = await loadEarlierMsgs({ chat });
+      if (!got || !got.length || all(chat).length === before) break;
+    }
+  }
+
+  const phoneHasNoMore = chat => chat.endOfHistoryTransferType === 1;
+
+  // Ask the phone for older messages until `since`. Returns why it ended.
+  async function older(chat, since, { progress = () => {}, stopped = () => false } = {}) {
+    const { sendPeerDataOperationRequest } = mod('WAWebSendNonMessageDataRequest');
+    for (let requests = 0; oldest(chat) > since; requests++) {
+      if (stopped()) return 'stopped';
+      if (phoneHasNoMore(chat)) return 'start-of-history';
+      if (requests >= MAX_REQUESTS) return 'request-limit';
+      const before = oldest(chat);
+      await sendPeerDataOperationRequest(3, { chatId: chat.id });   // 3 = older history of one chat
+      for (let waited = 0; waited < PATIENCE && oldest(chat) >= before && !stopped() && !phoneHasNoMore(chat); waited += 2000) {
+        await wait(2000);
+        await local(chat, since);
+      }
+      if (oldest(chat) >= before && !stopped() && !phoneHasNoMore(chat)) return 'phone-stopped-answering';
+      progress(all(chat).length, oldest(chat));
+      await wait(PAUSE);
+    }
+    return 'reached-date';
+  }
+
+  // One entry per human. WhatsApp can know the same person by a phone number and by an
+  // anonymous id, so both are merged. Neither is written to the file.
+  function directory() {
+    const people = [], byId = new Map();
+    const bare = id => key(id).replace(/:\d+(?=@)/, '');
+    const other = id => attempt(() => bare(mod('WAWebApiContact').getAlternateUserWid(mod('WAWebWidFactory').createWid(id))), '');
+    const contact = id => attempt(() => store().Contact.get(id), null);
+    const nameOf = c => c && (c.name || c.pushname || c.verifiedName);
+    const own = ['getMaybeMeLidUser', 'getMaybeMePnUser'].map(f => attempt(() => bare(mod('WAWebUserPrefsMeUser')[f]()), '')).filter(Boolean);
+    let unknown = 0;
+    const add = (ids, me) => {
+      const name = ids.map(i => nameOf(contact(i))).find(Boolean);
+      const p = { id: `p${people.length + 1}`, name: name || (me ? 'Me' : `Unknown ${++unknown}`) };
+      if (me) p.me = true;
+      people.push(p);
+      ids.forEach(i => byId.set(i, p));
+      return p;
+    };
+    if (own.length) add(own, true);
+    const me = () => people.find(p => p.me) || add(['me'], true);
+    const find = raw => {
+      const id = bare(raw);
+      if (!id) return null;
+      if (byId.has(id)) return byId.get(id);
+      const alt = other(id);
+      if (alt && byId.has(alt)) { byId.set(id, byId.get(alt)); return byId.get(id); }
+      return add([id, alt].filter(Boolean), false);
+    };
+    return { people, me: () => me().id, id: raw => find(raw)?.id ?? null, name: raw => find(raw)?.name ?? '' };
+  }
+
+  // Mentions are stored in the text as numbers. Show the name instead.
+  const withNames = (text, jids, dir) => jids.reduce((t, j) => t.replaceAll('@' + key(j).split(/[:@]/)[0], '@' + dir.name(j)), text);
+
+  const readReactions = async (m, dir) => {
+    const found = await store().Reactions.find(key(m.id));
+    const list = found && found.reactions ? found.reactions.serialize() : [];
+    return list.flatMap(g => g.senders.filter(s => s.reactionText).map(s => ({
+      by: dir.id(s.senderUserJid), emoji: s.reactionText, time: s.timestamp ? Math.round(s.timestamp / 1000) : null })));
+  };
+
+  const readVotes = async (m, dir) => {
+    const rows = await mod('WAWebPollsVotesSchema').getTable().equals(['parentMsgKey'], key(m.id));
+    return rows.map(r => ({ by: dir.id(r.sender), options: Array.from(new Uint8Array(r.selectedOptionLocalIds)).map(id => (m.pollOptions || []).findIndex(o => o.localId === id)).filter(i => i >= 0) })).filter(v => v.options.length);
+  };
+
+  const EVENTS = ['gp2', 'group_notification'];
+  const SKIP = ['e2e_notification', 'notification', 'notification_template', 'broadcast_notification', 'protocol', 'debug', 'reaction', 'album'];
+
+  function textOf(m, dir) {
+    const media = Boolean(m.directPath || m.mediaKey);
+    const raw = media ? m.caption
+      : m.type === 'chat' || !m.type ? m.body
+      : m.type === 'location' ? [m.loc, m.lat != null ? `${m.lat},${m.lng}` : ''].filter(Boolean).join(' ')
+      : m.type === 'vcard' ? m.vcardFormattedName
+      : m.pollName || m.eventName;           // other bodies can be a base64 thumbnail, never copy them
+    return raw ? withNames(raw, m.mentionedJidList || [], dir) : '';
+  }
+
+  // Everything in the period, in the "chat-recap-2" format described in the README.
+  async function collect(chat, since, withText, ended = null) {
+    const dir = directory(), seen = new Set();
+    const list = all(chat)
+      .filter(m => m.t >= since && !SKIP.includes(m.type) && !seen.has(key(m.id)) && seen.add(key(m.id)))
+      .sort((a, b) => a.t - b.t);
+    const at = new Map(list.map((m, i) => [m.id.id || key(m.id), i]));
+    const messages = [], problems = { reactionsUnreadable: 0, votesUnreadable: 0, notDecrypted: 0, repliesToMissingMessage: 0 };
+
+    // WhatsApp flags messages that have reactions. Test that flag on a sample before trusting it.
+    const unflagged = list.filter(m => !m.hasReaction && !EVENTS.includes(m.type));
+    const step = Math.max(1, Math.floor(unflagged.length / SAMPLE));
+    let trustFlag = true;
+    for (let i = 0; i < unflagged.length && trustFlag; i += step) {
+      const hit = await readReactions(unflagged[i], dir).catch(() => []);
+      if (hit.length) trustFlag = false;
+    }
+
+    for (const [n, m] of list.entries()) {
+      const out = { n, time: m.t, by: m.id.fromMe ? dir.me() : dir.id(m.author || m.from), type: m.type || 'unknown' };
+      messages.push(out);
+      if (EVENTS.includes(m.type)) {
+        Object.assign(out, { type: 'event', event: m.subtype || 'unknown' });
+        if (m.recipients?.length) out.who = m.recipients.map(dir.id);
+        if (withText && m.subtype === 'subject' && m.body) out.text = m.body;
+        continue;
+      }
+      if (m.type === 'ciphertext') problems.notDecrypted++;
+      if (withText) { const text = textOf(m, dir); if (text) out.text = text; }
+      if (m.mentionedJidList?.length) out.mentions = m.mentionedJidList.map(dir.id);
+      if (m.quotedStanzaID) {
+        out.replyTo = at.get(m.quotedStanzaID) ?? null;
+        if (m.quotedParticipant) out.replyToBy = dir.id(m.quotedParticipant);
+        if (out.replyTo === null) problems.repliesToMissingMessage++;
+      }
+      if (m.duration && ['ptt', 'audio', 'video'].includes(m.type)) out.seconds = Number(m.duration);
+      if (m.latestEditMsgKey) out.edited = true;
+      if (m.isForwarded) out.forwarded = true;
+      if (m.isViewOnce) out.viewOnce = true;
+      if (m.type === 'poll_creation') {
+        out.options = (m.pollOptions || []).map(o => withText ? o.name : null);
+        try { out.votes = await readVotes(m, dir); } catch { problems.votesUnreadable++; }
+      }
+      if (m.hasReaction || !trustFlag) {
+        try { const r = await readReactions(m, dir); if (r.length) out.reactions = r; } catch { if (m.hasReaction) problems.reactionsUnreadable++; }
+      }
+    }
+    const start = oldest(chat);
+    const reachedStart = start <= since || phoneHasNoMore(chat);
+    return {
+      format: 'chat-recap-2', group: title(chat), withText,
+      coverage: { askedFrom: since, from: list.length ? list[0].t : null, to: list.length ? list.at(-1).t : null, reachedStart, ended, ...problems },
+      people: dir.people, messages,
+    };
+  }
+
+  return { groups, local, older, collect };
+})();
