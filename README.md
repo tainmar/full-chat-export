@@ -31,7 +31,19 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 
 The extension makes no network calls of its own and asks for no Chrome permissions beyond running on `web.whatsapp.com`. The code is about 370 lines, not minified.
 
-The file holds the messages of everyone in the group. Share it with care.
+## Is it safe?
+
+**What we can promise.** It has no server and contains no code that sends or stores your data. It runs only on `web.whatsapp.com`, reads messages only from the group you choose, and saves a file only when you click **Save file**.
+
+**What to know before installing**
+
+- Any extension that runs on WhatsApp Web could technically see everything open there. That is true of this one too, so read the code first: about 370 lines, not minified, in `extension/`.
+- It uses WhatsApp Web in a way WhatsApp doesn't support. That may break its terms, and WhatsApp could restrict your account. If you can't risk that, use WhatsApp's own "Export chat".
+- The file holds the messages of everyone in the group. Tell them, share it with care, and delete it when you're done.
+- Install it only from this repository. It is not in the Chrome Web Store, so a listing with this name is not ours.
+- It never asks for your phone number, a login code or a QR scan.
+
+Found a problem? Open an issue, but never attach a real chat.
 
 ## How completeness is checked
 

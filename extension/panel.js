@@ -30,7 +30,7 @@
   const file = el('input', '', { type: 'file', accept: '.zip,.txt', hidden: true, ariaLabel: 'WhatsApp export' });
   const status = el('p', 'Choose a group, then read this browser. That step contacts nobody.', { role: 'status' });
   box.append(pick, range, textRow, read, older, check, save, stop, status,
-    el('p', 'Step 2 asks your phone for this group’s history. It may break WhatsApp’s terms. Step 3 compares with the file from “Export chat” on your phone. Your messages are not sent anywhere.', { className: 'note' }), close, file);
+    el('p', 'Step 2 asks your phone for this group’s history. It may break WhatsApp’s terms, and WhatsApp could restrict your account. Step 3 compares with the file from “Export chat” on your phone. Your messages are not sent anywhere.', { className: 'note' }), close, file);
   root.append(open, box);
   document.documentElement.append(host);
 
