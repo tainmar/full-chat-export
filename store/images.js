@@ -20,7 +20,7 @@ const SHOTS = [
   await br.close();
   await Promise.all(SHOTS.map(async ([file, color, words, act]) => {
     const b = await openMock(data, act ? {} : { stayClosed: true }, 'Europe/Paris', { viewport: { width: 1120, height: 700 }, deviceScaleFactor: 8 / 7 });
-    if (act) await act(b); else await b.button('Chat recap').click();
+    if (act) await act(b); else await b.button('Export group').click();
     await b.page.evaluate(async ({ color, words, font, ink }) => {
       if (font) { const f = new FontFace('Bricolage', new Uint8Array(font).buffer, { weight: '200 800' }); await f.load(); document.fonts.add(f); }
       Object.assign(document.body.style, { margin: 0, background: color }); const h = document.createElement('div'); h.textContent = words;

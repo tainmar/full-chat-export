@@ -1,10 +1,10 @@
-# full-chat-export
+# Group Chat Exporter
 
 A Chrome extension that saves one WhatsApp group from your own WhatsApp Web tab to a file: messages, replies, reactions and poll votes. It has no server, and the code is short enough to read before you install it.
 
 **Status:** tested against a simulated WhatsApp Web, not yet confirmed on the real one. It handles groups only, not one-to-one chats.
 
-Not affiliated with WhatsApp or Meta.
+Unofficial: not made by, or affiliated with, WhatsApp or Meta. It saves the file that [the WhatsApp Wrapped website](https://whatswrapped.procrastination.land) turns into a guessing game.
 
 ## Why another export extension
 
@@ -13,11 +13,11 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 ## Use it
 
 1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/`.
-2. Open or reload `web.whatsapp.com`, wait for the chats, click **Chat recap**, read what it says, click **I agree** and choose a group.
+2. Open or reload `web.whatsapp.com`, wait for the chats, click **Export group**, read what it says, click **I agree** and choose a group.
 3. **Read this browser** takes what the browser already has. It contacts nobody.
 4. **Get older messages from my phone** asks the phone for the rest. Keep WhatsApp open on the phone. This may break WhatsApp's terms.
 5. **Check nothing is missing** compares the result with the ZIP from "Export chat" on the phone (without media) and lists missing messages by month.
-6. **Save file** writes `chat-recap.json`.
+6. **Save file** writes `group-chat-export.json`.
 
 ## What is saved
 
