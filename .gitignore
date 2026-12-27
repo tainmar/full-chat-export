@@ -1,0 +1,7 @@
+# Real chats must never be committed. This repository is public.
+*.zip
+_chat.txt
+WhatsApp Chat*
+chat-recap*.json
+
+node_modules/

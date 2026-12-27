@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Chat recap reader",
+  "version": "0.2.0",
+  "description": "Saves one group's messages, replies, reactions and poll votes from your own WhatsApp Web tab to a file on your computer.",
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["check.js", "reader.js", "panel.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}
