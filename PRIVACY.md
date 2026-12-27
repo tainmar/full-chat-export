@@ -1,4 +1,4 @@
-# Privacy policy: Chat Recap Exporter
+# Privacy policy: Group Chat Exporter
 
 Last updated: 27 December 2026
 
@@ -22,7 +22,7 @@ If you use **Check nothing is missing**, it also reads the WhatsApp export file 
 
 ## What it does with it
 
-It builds a file, `chat-recap.json`, and saves it on your computer when you click **Save file**. You can leave the message text out. The extension keeps no copy: what it read is gone when you close or reload the tab.
+It builds a file, `group-chat-export.json`, and saves it on your computer when you click **Save file**. You can leave the message text out. The extension keeps no copy: what it read is gone when you close or reload the tab.
 
 ## Who receives it
 
@@ -36,10 +36,10 @@ You decide who gets it. It holds other people's messages, so tell the group and 
 
 ## Chrome Web Store
 
-Chat Recap Exporter's use of user data complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements.
+Group Chat Exporter's use of user data complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements.
 
 ## Changes and questions
 
 Changes appear on this page, with their history. For questions, [open an issue](https://github.com/tainmar/full-chat-export/issues), without attaching a real chat.
 
-Not affiliated with WhatsApp or Meta.
+Unofficial: not made by, or affiliated with, WhatsApp or Meta.

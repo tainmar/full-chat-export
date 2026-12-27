@@ -15,7 +15,7 @@
     [hidden]{display:none!important}`);
   root.adoptedStyleSheets = [css];
   const el = (tag, text = '', props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
-  const open = el('button', 'Chat recap', { className: 'tab' }), box = el('div', '', { className: 'box', hidden: true });
+  const open = el('button', 'Export group', { className: 'tab' }), box = el('div', '', { className: 'box', hidden: true });
   const pick = el('select', '', { ariaLabel: 'Group' }), range = el('select', '', { ariaLabel: 'Period' });
   range.append(
     el('option', 'Everything', { value: '0' }),
@@ -33,6 +33,7 @@
   // Asked every time WhatsApp Web is opened, because the extension stores nothing. Until then it reads nothing, not even group names.
   const ask = el('div', '', { className: 'part' }), work = el('div', '', { className: 'part', hidden: true }), title = el('h2', 'Before you start', { tabIndex: -1 }), agree = el('button', 'I agree', { className: 'go' }), no = el('button', 'Not now');
   ask.append(title,
+    el('p', 'Group Chat Exporter is unofficial. WhatsApp and Meta didn’t make it.'),
     el('p', 'This extension lists your groups, then reads the one you choose: names, messages, shared locations, replies, reactions and poll votes.'),
     el('p', 'They go into a file on this computer when you click Save, and nowhere else. To get older messages, it can ask your phone through WhatsApp.'),
     el('p', 'WhatsApp doesn’t support this. It may break its terms, and WhatsApp could restrict your account.'),
@@ -105,8 +106,8 @@
     busy(false);
   };
   save.onclick = () => {
-    const a = el('a', '', { download: 'chat-recap.json', href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })) });
+    const a = el('a', '', { download: 'group-chat-export.json', href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })) });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    status.textContent = `Saved chat-recap.json.${data.withText ? ' It contains the messages of everyone in this group, so share it with care.' : ''}`;
+    status.textContent = `Saved group-chat-export.json.${data.withText ? ' It contains the messages of everyone in this group, so share it with care.' : ''}`;
   };
 })();

@@ -14,6 +14,6 @@ exports.openMock = async (data, options = {}, timezoneId = 'Europe/Paris', look 
   const run = async (name, until) => { await button(name).click(); await status.filter({ hasText: until }).waitFor(); return status.textContent(); };
   const saveFile = async () => { const [d] = await Promise.all([page.waitForEvent('download'), button(/Save file/).click()]); return JSON.parse(fs.readFileSync(await d.path(), 'utf8')); };
   const compare = async file => { await page.getByLabel('WhatsApp export').setInputFiles(file); await status.filter({ hasText: /own export were found|missing\.|Could not compare/ }).waitFor(); return status.textContent(); };
-  if (!options.stayClosed) { await button('Chat recap').click(); await button('I agree').click(); }
+  if (!options.stayClosed) { await button('Export group').click(); await button('I agree').click(); }
   return { ctx, page, urls, errors, button, status, run, saveFile, compare };
 };

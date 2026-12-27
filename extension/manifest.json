@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Chat Recap Exporter",
-  "version": "0.3.1",
-  "description": "Saves one WhatsApp Web group to a file on your computer: messages, replies, reactions and poll votes. Nothing is uploaded.",
+  "name": "Group Chat Exporter",
+  "version": "0.3.3",
+  "description": "Unofficial. Saves one WhatsApp Web group to a file on your computer, with reactions and replies. Nothing is uploaded.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
