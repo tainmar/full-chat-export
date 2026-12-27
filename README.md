@@ -73,7 +73,7 @@ Found a problem? Open an issue, but never attach a real chat.
 
 ## Tests
 
-`node test/run.js` runs the extension in Chrome on a simulated WhatsApp Web with invented people. It needs Playwright with Chromium.
+The tests run the extension in Chrome on a simulated WhatsApp Web with invented people. GitHub runs them when a pull request is marked as ready, and again on each change to it. To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm test`.
 
 ## Publishing
 
