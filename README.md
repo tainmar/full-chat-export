@@ -48,7 +48,7 @@ Found a problem? Open an issue, but never attach a real chat.
 ## How completeness is checked
 
 - **Reached the start?** `coverage.reachedStart` is true only if the period asked for was reached or the phone said it has nothing older.
-- **Every message?** Step 5 pairs each message in WhatsApp's own export with one in the file. The export's notices ("X added Y") are listed separately, not counted as missing.
+- **Every message?** Step 5 pairs each message in WhatsApp's own export with one in the file. The export's notices ("X added Y") are listed separately, not counted as missing. A file saved without message text leaves them out.
 - **Reactions?** WhatsApp flags messages that have reactions. The reader tests that flag on a sample and, if it is wrong, asks for every message. Reactions that cannot be read are counted. There is no independent source to compare them with, so spot-check a few by hand.
 
 ## File format: `chat-recap-2`
