@@ -13,7 +13,7 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 ## Use it
 
 1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/`.
-2. Open or reload `web.whatsapp.com`, wait for the chats, click **Chat recap** and choose a group.
+2. Open or reload `web.whatsapp.com`, wait for the chats, click **Chat recap**, read what it says, click **I agree** and choose a group.
 3. **Read this browser** takes what the browser already has. It contacts nobody.
 4. **Get older messages from my phone** asks the phone for the rest. Keep WhatsApp open on the phone. This may break WhatsApp's terms.
 5. **Check nothing is missing** compares the result with the ZIP from "Export chat" on the phone (without media) and lists missing messages by month.
@@ -23,7 +23,7 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 
 | Saved | Not saved |
 |---|---|
-| Text, captions, author, time | Photos, videos, audio, documents (only their type) |
+| Text, captions, author, time, shared locations | Photos, videos, audio, documents (only their type) |
 | Reactions: who, which emoji, when | Phone numbers held as contact ids (a number typed in a message stays) |
 | Replies: to which message, from whom | Other chats |
 | Polls: options and who voted for what | |
@@ -33,7 +33,7 @@ The extension makes no network calls of its own and asks for no Chrome permissio
 
 ## Is it safe?
 
-**What we can promise.** It has no server and contains no code that sends or stores your data. It runs only on `web.whatsapp.com`, reads messages only from the group you choose, and saves a file only when you click **Save file**.
+**What we can promise.** It has no server and contains no code that sends or stores your data. It runs only on `web.whatsapp.com`, reads nothing until you agree, reads messages only from the group you choose, and saves a file only when you click **Save file**. The [privacy policy](PRIVACY.md) says the same in full.
 
 **What to know before installing**
 
@@ -73,7 +73,11 @@ Found a problem? Open an issue, but never attach a real chat.
 
 ## Tests
 
-`node test/run.js` runs the extension in Chrome on a simulated WhatsApp Web with invented people. It needs Playwright with Chromium.
+The tests run the extension in Chrome on a simulated WhatsApp Web with invented people. GitHub runs them when a pull request is marked as ready, and again on each change to it. To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm test`.
+
+## Publishing
+
+`store/listing.md` holds the Chrome Web Store text. `node store/images.js` makes the icons and pictures. The package is the content of `extension/`, zipped.
 
 ## Licence
 

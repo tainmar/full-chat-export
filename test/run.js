@@ -66,6 +66,11 @@ const tests = {
     A.deepEqual([...new Set(b.urls.map(u => new URL(u).host))], ['web.whatsapp.com']); A.deepEqual(b.errors, []);
     await b.ctx.close();
   },
+  async 'reads nothing, not even group names, until you agree'() {
+    const b = await openMock(data, { stayClosed: true }), reads = () => b.page.evaluate(() => mock.reads); await b.button('Chat recap').click(); await b.page.getByRole('heading', { name: 'Before you start' }).waitFor();
+    A.equal(await reads(), 0); A.equal(await b.page.getByLabel('Group').isVisible(), false); A.equal(await b.page.getByLabel('Group').locator('option').count(), 0); await b.button('Not now').click(); await b.button('Chat recap').click(); await b.button('I agree').waitFor(); A.equal(await reads(), 0);
+    await b.button('I agree').click(); await b.page.getByLabel('Group').waitFor(); A(await reads() > 0); await b.button('Close').click(); await b.button('Chat recap').click(); await b.page.getByLabel('Group').waitFor(); A.equal(await b.button('I agree').count(), 0); A.deepEqual(b.errors, []); await b.ctx.close();
+  },
   async 'finds reactions even when WhatsApp forgets to flag them'() {
     const some = messages.map((m, i) => i % 3 ? m : { ...m, hasReaction: false, rx: [['a@lid', '👍']] });
     const b = await openMock({ ...data, messages: some }); await b.run(/Read this browser/, 'Read from');

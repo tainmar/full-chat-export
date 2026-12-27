@@ -11,6 +11,7 @@
     button.go{background:#1f0f1c;color:#fff}button:disabled{opacity:.45;cursor:default}
     :focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
     .tab{width:auto;background:#ffdc3c;font-weight:600}p{margin:0;white-space:pre-line}.note{font-size:13px;color:#6a5265}label{display:flex;gap:8px;align-items:center}
+    .part{display:grid;gap:10px}h2{margin:0;font-size:18px;line-height:1.2}a{color:inherit}
     [hidden]{display:none!important}`);
   root.adoptedStyleSheets = [css];
   const el = (tag, text = '', props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
@@ -29,7 +30,16 @@
   const stop = el('button', 'Stop', { hidden: true }), close = el('button', 'Close');
   const file = el('input', '', { type: 'file', accept: '.zip,.txt', hidden: true, ariaLabel: 'WhatsApp export' });
   const status = el('p', 'Choose a group, then read this browser. That step contacts nobody.', { role: 'status' });
-  box.append(pick, range, textRow, read, older, check, save, stop, status,
+  // Asked every time WhatsApp Web is opened, because the extension stores nothing. Until then it reads nothing, not even group names.
+  const ask = el('div', '', { className: 'part' }), work = el('div', '', { className: 'part', hidden: true }), title = el('h2', 'Before you start', { tabIndex: -1 }), agree = el('button', 'I agree', { className: 'go' }), no = el('button', 'Not now');
+  ask.append(title,
+    el('p', 'This extension lists your groups, then reads the one you choose: names, messages, shared locations, replies, reactions and poll votes.'),
+    el('p', 'They go into a file on this computer when you click Save, and nowhere else. To get older messages, it can ask your phone through WhatsApp.'),
+    el('p', 'WhatsApp doesn’t support this. It may break its terms, and WhatsApp could restrict your account.'),
+    el('p', 'The messages belong to everyone in the group, so tell them first.'),
+    el('a', 'Privacy policy', { href: 'https://github.com/tainmar/full-chat-export/blob/main/PRIVACY.md', target: '_blank', rel: 'noopener noreferrer' }), agree, no);
+  box.append(ask, work);
+  work.append(pick, range, textRow, read, older, check, save, stop, status,
     el('p', 'Step 2 asks your phone for this group’s history. It may break WhatsApp’s terms, and WhatsApp could restrict your account. Step 3 compares with the file from “Export chat” on your phone. Your messages are not sent anywhere.', { className: 'note' }), close, file);
   root.append(open, box);
   document.documentElement.append(host);
@@ -53,16 +63,19 @@
   const reset = () => { data = null; ready(); status.textContent = 'Now read this browser again.'; };
   pick.onchange = range.onchange = text.onchange = reset;
 
-  open.onclick = () => {
+  const list = () => {
     try {
       groups = R.groups().filter(g => g.title).sort((a, b) => a.title.localeCompare(b.title));
       pick.replaceChildren(...groups.map(g => el('option', g.title)));
       if (!groups.length) status.textContent = 'No groups yet. Wait for your chats to load, then reopen this panel.';
       read.disabled = !groups.length;
     } catch (e) { fail(e); }
-    data = null; ready(); open.hidden = true; box.hidden = false; pick.focus();
+    data = null; ready(); pick.focus();
   };
-  close.onclick = () => { box.hidden = true; open.hidden = false; open.focus(); };
+  let agreed = false;
+  open.onclick = () => { open.hidden = true; box.hidden = false; if (agreed) list(); else title.focus(); };
+  agree.onclick = () => { agreed = true; ask.hidden = true; work.hidden = false; list(); };
+  close.onclick = no.onclick = () => { box.hidden = true; open.hidden = false; open.focus(); };
   stop.onclick = () => { stopping = true; status.textContent = 'Stopping…'; };
   read.onclick = async () => {
     stopping = false; busy(true); stop.hidden = true; status.textContent = 'Reading this browser…';
