@@ -95,7 +95,7 @@
     busy(true); stop.hidden = true; status.textContent = 'Comparing…';
     try {
       const r = C.compare(await C.textFrom(file.files[0]), data), gone = r.official - r.found, months = Object.entries(r.missingByMonth), notices = Object.entries(r.notices).sort((a, b) => b[1] - a[1]);
-      data.check = r;
+      data.check = data.withText ? r : { ...r, notices: {} };   // the notices quote a few words, so they stay out of a file without text
       status.textContent = [gone ? `${r.found} of ${r.official} messages found, ${gone} missing.` : `Nothing is missing: all ${r.official} messages in WhatsApp’s own export were found.`,
         ...months.slice(0, 6).map(([m, n]) => `${m}: ${n} missing`), months.length > 6 ? `and ${months.length - 6} more months` : '',
         notices.length ? `Not counted, because they look like notices: ${notices.reduce((n, [, c]) => n + c, 0)} lines such as ${notices.slice(0, 3).map(([t, c]) => `“${t}…” (${c})`).join(', ')}.` : '',

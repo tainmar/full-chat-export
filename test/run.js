@@ -18,6 +18,7 @@ set(17, { quotedStanzaID: 'M10', quotedParticipant: 'a@lid', hasReaction: true, 
 set(18, { quotedStanzaID: 'GONE', quotedParticipant: 'a@lid' });
 set(19, { type: 'ciphertext', body: undefined }); set(20, { hasReaction: true, rx: 'broken' });
 set(21, { latestEditMsgKey: {}, isForwarded: true }); set(22, { type: 'revoked', body: undefined });
+set(24, { body: 'the plan\n23/05/2026 19:30 party: at the lake\n2026-05-23, 19:30 - Zoe: ok' });   // dated lines inside a message
 set(1400, { hasReaction: true, rx: [['331@c.us', '👍']] });
 const data = { title: 'Test group 2026', me: 'me@lid', people, alt, messages };
 
@@ -78,7 +79,8 @@ const tests = {
   },
   async 'leaves text out when asked'() {
     const b = await openMock(data); await b.page.getByLabel('Include message text').uncheck(); await b.run(/Read this browser/, 'Read from'); await b.run(/Get older/, 'nothing older');
-    const j = await b.saveFile(); A(j.messages.length > 1000 && j.messages.every(m => !('text' in m))); A(!/Pizza|line \d/.test(JSON.stringify(j))); await b.ctx.close();
+    const j = await b.saveFile(); A(j.messages.length > 1000 && j.messages.every(m => !('text' in m))); A(!/Pizza|line \d/.test(JSON.stringify(j)));
+    await b.compare(put('noText.txt', official('iphoneFr'))); const after = JSON.stringify((await b.saveFile()).check); A.match(after, /"official":1498/); A(!/Pizza|line|Ana|Bob/.test(after), after); await b.ctx.close();
   },
   async 'says so when the phone stops answering'() {
     const b = await openMock(data, { phoneFails: true }); await b.run(/Read this browser/, 'Read from');
