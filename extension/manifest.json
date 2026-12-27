@@ -1,8 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Chat recap reader",
-  "version": "0.2.0",
-  "description": "Saves one group's messages, replies, reactions and poll votes from your own WhatsApp Web tab to a file on your computer.",
+  "name": "Chat Recap Exporter",
+  "version": "0.3.0",
+  "description": "Saves one WhatsApp Web group to a file on your computer: messages, replies, reactions and poll votes. Nothing is uploaded.",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "content_scripts": [
     {
       "matches": ["https://web.whatsapp.com/*"],
