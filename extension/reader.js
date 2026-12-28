@@ -21,8 +21,16 @@ window.chatRecapReader = (() => {
     const all = (chat) => chat.msgs.getModelsArray();
     const oldest = (chat) => all(chat).reduce((t, m) => Math.min(t, m.t || Infinity), Infinity);
     const groups = () => store().Chat.getModelsArray().filter(c => key(c.id).endsWith('@g.us')).map(chat => ({ title: title(chat), last: chat.t || 0, chat }));
+    // Is "Advanced chat privacy" on? It blocks exporting. This is the rule WhatsApp uses for its own export, plus the
+    // settings behind it, so that one missing piece is not taken for a "no". Every step below refuses such a group.
+    const PAUSED_BY_PRIVACY = 6; // a value of endOfHistoryTransferType, see blocked()
+    const restricted = (chat) => chat.limitSharing?.sharingLimited === true || chat.acp2Setting?.enabled === true || chat.endOfHistoryTransferType === PAUSED_BY_PRIVACY
+        || attempt(() => mod('WAWebLimitSharingUIUtils').isLimitSharingReceiverEnabled(chat), false);
+    const refuse = (chat) => { if (restricted(chat))
+        throw new Error('advanced chat privacy is on'); };
     // Load what this browser already holds.
     async function local(chat, since) {
+        refuse(chat);
         const { loadEarlierMsgs } = mod('WAWebChatLoadMessages');
         while (oldest(chat) > since) {
             const state = chat.msgs.msgLoadState;
@@ -35,7 +43,7 @@ window.chatRecapReader = (() => {
         }
     }
     // How far WhatsApp Web says it can go back in a chat (its own numbers, from WAWebChatConstants).
-    const MORE = 0, START = 1, LOADING = 2, LOCKED = 5, WITHHELD = 6;
+    const MORE = 0, START = 1, LOADING = 2, LOCKED = 5;
     const history = (chat) => chat.endOfHistoryTransferType ?? null;
     const allows = (name, unknown) => attempt(() => mod('WAWebSyncGatingUtils')[name](), unknown);
     // Why asking the phone is useless now, or '' if WhatsApp Web itself would ask. In any other state it shows
@@ -46,8 +54,6 @@ window.chatRecapReader = (() => {
             return 'start-of-history';
         if (state === LOADING)
             return 'still-loading';
-        if (state === WITHHELD)
-            return 'withheld';
         const can = state === MORE || (state === LOCKED && allows('isHistorySyncOnDemandCompleteCompanionEnabled', false));
         if (!can || !allows('isHistorySyncOnDemandEnabled', true))
             return 'only-on-phone';
@@ -56,9 +62,11 @@ window.chatRecapReader = (() => {
     }
     // Ask the phone for older messages until `since`. Returns why it ended.
     async function older(chat, since, { progress = () => { }, stopped = () => false } = {}) {
+        refuse(chat);
         const { sendPeerDataOperationRequest } = mod('WAWebSendNonMessageDataRequest');
         let why = '';
         for (let requests = 0; !why; requests++) {
+            refuse(chat); // someone can turn it on while this runs
             const before = oldest(chat);
             why = before <= since ? 'reached-date' : stopped() ? 'stopped' : blocked(chat) || (requests >= MAX_REQUESTS ? 'request-limit' : '');
             if (why)
@@ -157,6 +165,7 @@ window.chatRecapReader = (() => {
     }
     // Everything in the period, in the "chat-recap-2" format described in the README.
     async function collect(chat, since, withText, ended = blocked(chat) || null) {
+        refuse(chat);
         const dir = directory(), seen = new Set();
         const list = all(chat)
             .filter(m => m.t >= since && !SKIP.includes(m.type || '') && !seen.has(key(m.id)) && Boolean(seen.add(key(m.id))))
@@ -243,5 +252,5 @@ window.chatRecapReader = (() => {
             messages,
         };
     }
-    return { groups, local, older, blocked, collect };
+    return { groups, local, older, restricted, blocked, collect };
 })();

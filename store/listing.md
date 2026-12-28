@@ -31,6 +31,7 @@ BEFORE YOU INSTALL
 - WhatsApp doesn't support this kind of tool. Using it may break WhatsApp's terms, and WhatsApp could restrict your account.
 - The messages belong to everyone in the group. Tell them first.
 - WhatsApp Web often doesn't hold a group's full history. Older messages can stay on your phone only.
+- Groups with WhatsApp's advanced chat privacy turned on can't be exported.
 - It works with groups only, not one-to-one chats.
 ```
 

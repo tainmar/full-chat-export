@@ -7,7 +7,6 @@ type EndReason =
   | 'phone-stopped-answering'
   | 'only-on-phone'
   | 'needs-permission'
-  | 'withheld'
   | 'still-loading'
   | 'paused-by-whatsapp'
   | 'request-limit'
@@ -141,6 +140,8 @@ interface WaChat {
   name?: string;
   t?: number;
   endOfHistoryTransferType?: number | null;
+  limitSharing?: { sharingLimited?: boolean } | null;
+  acp2Setting?: { enabled?: boolean } | null;
   msgs: {
     getModelsArray(): WaMessage[];
     msgLoadState?: {
@@ -186,6 +187,9 @@ interface WaModules {
     isHistorySyncOnDemandEnabled(): boolean;
     isHistorySyncOnDemandCompleteCompanionEnabled(): boolean;
   };
+  WAWebLimitSharingUIUtils: {
+    isLimitSharingReceiverEnabled(chat: WaChat): boolean;
+  };
   WAWebNonMessageDataRequestHistorySyncOnDemandUtils: {
     historySyncOnDemandRequestsFailureRecord: { disableRequestSending: boolean };
   };
@@ -221,6 +225,7 @@ interface ChatRecapReader {
   groups(): GroupEntry[];
   local(chat: WaChat, since: number): Promise<void>;
   older(chat: WaChat, since: number, options?: OlderOptions): Promise<Exclude<EndReason, 'error'>>;
+  restricted(chat: WaChat): boolean;
   blocked(chat: WaChat): EndReason | '';
   collect(chat: WaChat, since: number, withText: boolean, ended?: EndReason | null): Promise<ChatRecap>;
 }
