@@ -1,13 +1,14 @@
 // A stand-in for WhatsApp Web with invented people. Runs inside the test page.
 // data: { title, me, people: {id:{name|pushname}}, alt: {phoneId: anonymousId}, messages: [...], others: [group names] }
+// privacy: how advanced chat privacy shows, 'old' or 'new' setting or only WhatsApp's own 'rule'.
 // state: what WhatsApp Web says about older messages at first. wall: how many messages it gives before `wallState`.
-window.startMock = (data, { inBrowser = 300, batch = 300, phoneFails = false, state = 0, wall = Infinity, wallState = 4, unlocked = false, paused = false } = {}) => {
+window.startMock = (data, { inBrowser = 300, batch = 300, phoneFails = false, state = 0, wall = Infinity, wallState = 4, unlocked = false, paused = false, privacy = '' } = {}) => {
   const id = s => ({ _serialized: s, toString: () => s });
   const phone = data.messages.map(m => ({ ...m, id: { _serialized: 'true_1@g.us_' + m.k, id: m.k, fromMe: m.from === data.me }, author: id(m.from) }));
   let held = phone.slice(-inBrowser), shown = held.slice(-50);
-  const chat = { id: { _serialized: '1@g.us' }, formattedTitle: data.title, t: 2, endOfHistoryTransferType: state, msgs: { getModelsArray: () => shown, msgLoadState: { noEarlierMsgs: false } } };
+  const chat = { id: { _serialized: '1@g.us' }, formattedTitle: data.title, t: 2, endOfHistoryTransferType: state, limitSharing: { sharingLimited: privacy === 'old' }, acp2Setting: privacy === 'new' ? { enabled: true } : undefined, msgs: { getModelsArray: () => { window.mock.touched++; return shown; }, msgLoadState: { noEarlierMsgs: false } } };
   const others = (data.others || []).map((name, i) => ({ id: { _serialized: `other${i}@g.us` }, formattedTitle: name, t: i ? 1 : 3 }));   // the first one was used last
-  window.mock = { requests: 0, reads: 0, keys: 0, phone };
+  window.mock = { requests: 0, reads: 0, keys: 0, touched: 0, phone, chat };   // touched: how often messages were looked at
   document.addEventListener('keydown', () => { window.mock.keys++; });   // WhatsApp listens to the whole page for shortcuts
   const by = new Map(phone.map(m => [m.id._serialized, m]));
   const flip = Object.fromEntries(Object.entries(data.alt || {}).flatMap(([a, b]) => [[a, b], [b, a]]));
@@ -24,6 +25,7 @@ window.startMock = (data, { inBrowser = 300, batch = 300, phoneFails = false, st
       const s = chat.msgs.msgLoadState; if (s.noEarlierMsgs) return [];
       const k = held.length - shown.length; if (k <= 0) { s.noEarlierMsgs = true; return []; }
       const more = held.slice(Math.max(0, k - 50), k); shown = [...more, ...shown]; return more; } },
+    WAWebLimitSharingUIUtils: { isLimitSharingReceiverEnabled: c => c === chat && privacy === 'rule' },
     WAWebSyncGatingUtils: { isHistorySyncOnDemandEnabled: () => true, isHistorySyncOnDemandCompleteCompanionEnabled: () => unlocked },
     WAWebNonMessageDataRequestHistorySyncOnDemandUtils: { historySyncOnDemandRequestsFailureRecord: { disableRequestSending: paused } },
     WAWebSendNonMessageDataRequest: { sendPeerDataOperationRequest: async (type, o) => {

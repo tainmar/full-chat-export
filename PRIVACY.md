@@ -1,6 +1,6 @@
 # Privacy policy: Group Chat Exporter
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 **In short:** the extension saves one WhatsApp group to a file on your computer. We never receive any of it.
 
@@ -15,6 +15,8 @@ After that, it lists the names of your groups so you can choose one. From the gr
 - shared locations, including their coordinates
 - replies, reactions, polls and votes
 - people joining or leaving, and the type and length of media, but not the photos, videos, audio or documents themselves
+
+It doesn't read groups where someone turned on WhatsApp's advanced chat privacy, which blocks exporting.
 
 It uses WhatsApp's internal contact ids, which can contain phone numbers, to tell people apart. They are not saved in the file. A phone number typed in a message, or shown as someone's name, stays.
 

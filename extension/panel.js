@@ -51,13 +51,12 @@
         'stopped': 'Stopped. What was read is kept.',
         'only-on-phone': 'WhatsApp Web can’t go further back in this group. Older messages are only on your phone. “Export chat” there has them, without reactions.',
         'needs-permission': 'Your phone keeps older messages from this browser. In WhatsApp on your phone, open Linked devices, choose this browser, then Chat history, and turn on All chat history. Then try step 2 again.',
-        'withheld': 'This group uses advanced chat privacy, so WhatsApp Web doesn’t get its older messages.',
         'still-loading': 'WhatsApp Web is still loading this group’s history. Wait a few minutes, then read this browser again.',
         'paused-by-whatsapp': 'WhatsApp Web has paused these requests after too many failures. Try step 2 again in a few hours.',
         'phone-stopped-answering': 'Your phone didn’t send anything older. Open WhatsApp on it and try step 2 again.',
         'request-limit': 'Paused after many requests. Run step 2 again to continue.',
     };
-    const FINAL = ['only-on-phone', 'withheld']; // asking again cannot help
+    const PRIVATE = 'Someone turned on advanced chat privacy in this group, which blocks exporting. This extension respects that and doesn’t read the group.';
     let groups = [], shown = [], active = 0;
     let chosen = null, data = null, stopping = false, running = false;
     const chat = () => {
@@ -70,11 +69,14 @@
         const [y = 0, m = 1, d = 1] = from.value.split('-').map(Number);
         return new Date(y, m - 1, d).getTime() / 1000;
     };
-    const fail = (e) => { status.textContent = `Could not read WhatsApp Web (${errorMessage(e)}). It may have changed, or it is still loading.`; };
+    const isPrivate = () => Boolean(chosen && R.restricted(chosen.chat));
+    const fail = (e) => { status.textContent = isPrivate() ? PRIVATE : `Could not read WhatsApp Web (${errorMessage(e)}). It may have changed, or it is still loading.`; };
     const ready = () => {
-        read.disabled = !chosen || !dated();
+        if (data && isPrivate())
+            data = null; // turned on after reading: nothing is kept
+        read.disabled = !chosen || !dated() || isPrivate();
         check.disabled = save.disabled = !data;
-        older.disabled = !data || data.coverage.reachedStart || FINAL.includes(data.coverage.ended);
+        older.disabled = !data || data.coverage.reachedStart || data.coverage.ended === 'only-on-phone'; // asking again cannot help
     };
     const busy = (on) => { running = on; for (const b of [read, older, check, save, pick, from, text])
         b.disabled = on; stop.hidden = !on; if (!on)
@@ -95,7 +97,7 @@
             `${data.messages.length} messages since ${start}, ${rx.length} reactions from ${new Set(rx.map(r => r.by)).size} people, ${data.messages.filter(m => 'replyTo' in m).length} replies.`,
             c.reachedStart ? 'The whole period is covered.' : `Messages before ${start} are missing. ${next}`.trim(), ...lost]).filter(Boolean).join('\n');
     };
-    const reset = () => { data = null; ready(); status.textContent = !dated() ? 'Choose a start date, today or earlier.' : chosen ? 'Now read this browser.' : 'Choose a group.'; };
+    const reset = () => { data = null; ready(); status.textContent = isPrivate() ? PRIVATE : !dated() ? 'Choose a start date, today or earlier.' : chosen ? 'Now read this browser.' : 'Choose a group.'; };
     from.oninput = text.onchange = reset;
     // The group search. The list opens as you type, and the arrow keys, Enter and Escape work in it.
     const shut = () => { found.hidden = true; pick.ariaExpanded = 'false'; pick.removeAttribute('aria-activedescendant'); };
@@ -232,6 +234,8 @@
         busy(false);
     };
     save.onclick = () => {
+        if (isPrivate())
+            return reset();
         if (!data)
             return;
         const a = el('a', '', { download: 'group-chat-export.json', href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })) });
