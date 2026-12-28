@@ -1,5 +1,12 @@
 {
   "private": true,
-  "scripts": { "test": "node test/run.js" },
-  "devDependencies": { "playwright": "1.63.0" }
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node test/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "typescript": "7.1.2"
+  }
 }

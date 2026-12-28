@@ -1,25 +1,32 @@
 // Reads one group from the open WhatsApp Web tab and turns it into plain data.
 // It contacts no server and sends no chat message. The only outgoing action is older(),
 // which asks the user's own phone for older messages of the chosen group.
-window.chatRecapReader = (() => {
+window.chatRecapReader = ((): ChatRecapReader => {
+  interface Directory {
+    people: RecapPerson[];
+    me(): string;
+    id(raw: WaId): string | null;
+    name(raw: WaId): string;
+  }
+
   const PAUSE = 4000;          // between two requests to the phone
   const PATIENCE = 60000;      // how long to wait for the phone to answer
   const MAX_REQUESTS = 1000;
   const SAMPLE = 100;          // unflagged messages checked for missed reactions
 
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  const key = x => (x && (x._serialized || x.$1)) || (typeof x === 'string' ? x : '');
-  const mod = name => window.require(name);
+  const wait = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms));
+  const key = (x: WaId): string => (typeof x === 'object' && x !== null ? (x._serialized || x.$1 || '') : (typeof x === 'string' ? x : ''));
+  const mod = <K extends keyof WaModules>(name: K): WaModules[K] => window.require(name);
   const store = () => mod('WAWebCollections');
-  const attempt = (f, fallback) => { try { return f() ?? fallback; } catch { return fallback; } };
+  const attempt = <T>(f: () => T | null | undefined, fallback: T): T => { try { return f() ?? fallback; } catch { return fallback; } };
 
-  const title = c => c.formattedTitle || c.name || '';
-  const all = chat => chat.msgs.getModelsArray();
-  const oldest = chat => all(chat).reduce((t, m) => Math.min(t, m.t || Infinity), Infinity);
-  const groups = () => store().Chat.getModelsArray().filter(c => key(c.id).endsWith('@g.us')).map(chat => ({ title: title(chat), chat }));
+  const title = (c: WaChat): string => c.formattedTitle || c.name || '';
+  const all = (chat: WaChat): WaMessage[] => chat.msgs.getModelsArray();
+  const oldest = (chat: WaChat): number => all(chat).reduce((t, m) => Math.min(t, m.t || Infinity), Infinity);
+  const groups = (): GroupEntry[] => store().Chat.getModelsArray().filter(c => key(c.id).endsWith('@g.us')).map(chat => ({ title: title(chat), chat }));
 
   // Load what this browser already holds.
-  async function local(chat, since) {
+  async function local(chat: WaChat, since: number): Promise<void> {
     const { loadEarlierMsgs } = mod('WAWebChatLoadMessages');
     while (oldest(chat) > since) {
       const state = chat.msgs.msgLoadState;
@@ -30,10 +37,14 @@ window.chatRecapReader = (() => {
     }
   }
 
-  const phoneHasNoMore = chat => chat.endOfHistoryTransferType === 1;
+  const phoneHasNoMore = (chat: WaChat): boolean => chat.endOfHistoryTransferType === 1;
 
   // Ask the phone for older messages until `since`. Returns why it ended.
-  async function older(chat, since, { progress = () => {}, stopped = () => false } = {}) {
+  async function older(
+    chat: WaChat,
+    since: number,
+    { progress = () => {}, stopped = () => false }: OlderOptions = {},
+  ): Promise<Exclude<EndReason, 'error'>> {
     const { sendPeerDataOperationRequest } = mod('WAWebSendNonMessageDataRequest');
     for (let requests = 0; oldest(chat) > since; requests++) {
       if (stopped()) return 'stopped';
@@ -54,54 +65,74 @@ window.chatRecapReader = (() => {
 
   // One entry per human. WhatsApp can know the same person by a phone number and by an
   // anonymous id, so both are merged. Neither is written to the file.
-  function directory() {
-    const people = [], byId = new Map();
-    const bare = id => key(id).replace(/:\d+(?=@)/, '');
-    const other = id => attempt(() => bare(mod('WAWebApiContact').getAlternateUserWid(mod('WAWebWidFactory').createWid(id))), '');
-    const contact = id => attempt(() => store().Contact.get(id), null);
-    const nameOf = c => c && (c.name || c.pushname || c.verifiedName);
-    const own = ['getMaybeMeLidUser', 'getMaybeMePnUser'].map(f => attempt(() => bare(mod('WAWebUserPrefsMeUser')[f]()), '')).filter(Boolean);
+  function directory(): Directory {
+    const people: RecapPerson[] = [], byId = new Map<string, RecapPerson>();
+    const bare = (id: WaId): string => key(id).replace(/:\d+(?=@)/, '');
+    const other = (id: string): string => attempt(() => bare(mod('WAWebApiContact').getAlternateUserWid(mod('WAWebWidFactory').createWid(id))), '');
+    const contact = (id: string): WaContact | null => attempt(() => store().Contact.get(id), null);
+    const nameOf = (c: WaContact | null): string | undefined => c ? (c.name || c.pushname || c.verifiedName) : undefined;
+    const own = (['getMaybeMeLidUser', 'getMaybeMePnUser'] as const)
+      .map(f => attempt(() => bare(mod('WAWebUserPrefsMeUser')[f]()), ''))
+      .filter(Boolean);
     let unknown = 0;
-    const add = (ids, me) => {
+    const add = (ids: string[], me: boolean): RecapPerson => {
       const name = ids.map(i => nameOf(contact(i))).find(Boolean);
-      const p = { id: `p${people.length + 1}`, name: name || (me ? 'Me' : `Unknown ${++unknown}`) };
-      if (me) p.me = true;
+      const p: RecapPerson = me
+        ? { id: `p${people.length + 1}`, name: name || 'Me', me: true }
+        : { id: `p${people.length + 1}`, name: name || `Unknown ${++unknown}` };
       people.push(p);
       ids.forEach(i => byId.set(i, p));
       return p;
     };
     if (own.length) add(own, true);
-    const me = () => people.find(p => p.me) || add(['me'], true);
-    const find = raw => {
+    const me = (): RecapPerson => people.find(p => p.me) || add(['me'], true);
+    const find = (raw: WaId): RecapPerson | null => {
       const id = bare(raw);
       if (!id) return null;
-      if (byId.has(id)) return byId.get(id);
+      const existing = byId.get(id);
+      if (existing) return existing;
       const alt = other(id);
-      if (alt && byId.has(alt)) { byId.set(id, byId.get(alt)); return byId.get(id); }
+      const altPerson = alt ? byId.get(alt) : undefined;
+      if (altPerson) { byId.set(id, altPerson); return altPerson; }
       return add([id, alt].filter(Boolean), false);
     };
     return { people, me: () => me().id, id: raw => find(raw)?.id ?? null, name: raw => find(raw)?.name ?? '' };
   }
 
   // Mentions are stored in the text as numbers. Show the name instead.
-  const withNames = (text, jids, dir) => jids.reduce((t, j) => t.replaceAll('@' + key(j).split(/[:@]/)[0], '@' + dir.name(j)), text);
+  const withNames = (text: string, jids: WaId[], dir: Directory): string =>
+    jids.reduce<string>((t, j) => t.replaceAll('@' + (key(j).split(/[:@]/)[0] ?? ''), '@' + dir.name(j)), text);
 
-  const readReactions = async (m, dir) => {
+  const readReactions = async (m: WaMessage, dir: Directory): Promise<RecapReaction[]> => {
     const found = await store().Reactions.find(key(m.id));
     const list = found && found.reactions ? found.reactions.serialize() : [];
-    return list.flatMap(g => g.senders.filter(s => s.reactionText).map(s => ({
-      by: dir.id(s.senderUserJid), emoji: s.reactionText, time: s.timestamp ? Math.round(s.timestamp / 1000) : null })));
+    return list.flatMap(g =>
+      g.senders
+        .filter((s): s is WaReactionSender & { reactionText: string } => Boolean(s.reactionText))
+        .map(s => ({
+          by: dir.id(s.senderUserJid),
+          emoji: s.reactionText,
+          time: s.timestamp ? Math.round(s.timestamp / 1000) : null,
+        })),
+    );
   };
 
-  const readVotes = async (m, dir) => {
+  const readVotes = async (m: WaMessage, dir: Directory): Promise<RecapVote[]> => {
     const rows = await mod('WAWebPollsVotesSchema').getTable().equals(['parentMsgKey'], key(m.id));
-    return rows.map(r => ({ by: dir.id(r.sender), options: Array.from(new Uint8Array(r.selectedOptionLocalIds)).map(id => (m.pollOptions || []).findIndex(o => o.localId === id)).filter(i => i >= 0) })).filter(v => v.options.length);
+    return rows
+      .map(r => ({
+        by: dir.id(r.sender),
+        options: Array.from(new Uint8Array(r.selectedOptionLocalIds))
+          .map(id => (m.pollOptions || []).findIndex(o => o.localId === id))
+          .filter(i => i >= 0),
+      }))
+      .filter(v => v.options.length > 0);
   };
 
-  const EVENTS = ['gp2', 'group_notification'];
-  const SKIP = ['e2e_notification', 'notification', 'notification_template', 'broadcast_notification', 'protocol', 'debug', 'reaction', 'album'];
+  const EVENTS: readonly string[] = ['gp2', 'group_notification'];
+  const SKIP: readonly string[] = ['e2e_notification', 'notification', 'notification_template', 'broadcast_notification', 'protocol', 'debug', 'reaction', 'album'];
 
-  function textOf(m, dir) {
+  function textOf(m: WaMessage, dir: Directory): string {
     const media = Boolean(m.directPath || m.mediaKey);
     const raw = media ? m.caption
       : m.type === 'chat' || !m.type ? m.body
@@ -112,27 +143,30 @@ window.chatRecapReader = (() => {
   }
 
   // Everything in the period, in the "chat-recap-2" format described in the README.
-  async function collect(chat, since, withText, ended = null) {
-    const dir = directory(), seen = new Set();
+  async function collect(chat: WaChat, since: number, withText: boolean, ended: EndReason | null = null): Promise<ChatRecap> {
+    const dir = directory(), seen = new Set<string>();
     const list = all(chat)
-      .filter(m => m.t >= since && !SKIP.includes(m.type) && !seen.has(key(m.id)) && seen.add(key(m.id)))
+      .filter(m => m.t >= since && !SKIP.includes(m.type || '') && !seen.has(key(m.id)) && Boolean(seen.add(key(m.id))))
       .sort((a, b) => a.t - b.t);
-    const at = new Map(list.map((m, i) => [m.id.id || key(m.id), i]));
-    const messages = [], problems = { reactionsUnreadable: 0, votesUnreadable: 0, notDecrypted: 0, repliesToMissingMessage: 0 };
+    const at = new Map<string, number>(list.map((m, i) => [m.id.id || key(m.id), i]));
+    const messages: RecapMessage[] = [];
+    const problems = { reactionsUnreadable: 0, votesUnreadable: 0, notDecrypted: 0, repliesToMissingMessage: 0 };
 
     // WhatsApp flags messages that have reactions. Test that flag on a sample before trusting it.
-    const unflagged = list.filter(m => !m.hasReaction && !EVENTS.includes(m.type));
+    const unflagged = list.filter(m => !m.hasReaction && !EVENTS.includes(m.type || ''));
     const step = Math.max(1, Math.floor(unflagged.length / SAMPLE));
     let trustFlag = true;
     for (let i = 0; i < unflagged.length && trustFlag; i += step) {
-      const hit = await readReactions(unflagged[i], dir).catch(() => []);
+      const sampleMsg = unflagged[i];
+      if (!sampleMsg) continue;
+      const hit = await readReactions(sampleMsg, dir).catch(() => []);
       if (hit.length) trustFlag = false;
     }
 
     for (const [n, m] of list.entries()) {
-      const out = { n, time: m.t, by: m.id.fromMe ? dir.me() : dir.id(m.author || m.from), type: m.type || 'unknown' };
+      const out: RecapMessage = { n, time: m.t, by: m.id.fromMe ? dir.me() : dir.id(m.author || m.from), type: m.type || 'unknown' };
       messages.push(out);
-      if (EVENTS.includes(m.type)) {
+      if (EVENTS.includes(m.type || '')) {
         Object.assign(out, { type: 'event', event: m.subtype || 'unknown' });
         if (m.recipients?.length) out.who = m.recipients.map(dir.id);
         if (withText && m.subtype === 'subject' && m.body) out.text = m.body;
@@ -146,7 +180,7 @@ window.chatRecapReader = (() => {
         if (m.quotedParticipant) out.replyToBy = dir.id(m.quotedParticipant);
         if (out.replyTo === null) problems.repliesToMissingMessage++;
       }
-      if (m.duration && ['ptt', 'audio', 'video'].includes(m.type)) out.seconds = Number(m.duration);
+      if (m.duration && ['ptt', 'audio', 'video'].includes(m.type || '')) out.seconds = Number(m.duration);
       if (m.latestEditMsgKey) out.edited = true;
       if (m.isForwarded) out.forwarded = true;
       if (m.isViewOnce) out.viewOnce = true;
@@ -161,9 +195,12 @@ window.chatRecapReader = (() => {
     const start = oldest(chat);
     const reachedStart = start <= since || phoneHasNoMore(chat);
     return {
-      format: 'chat-recap-2', group: title(chat), withText,
-      coverage: { askedFrom: since, from: list.length ? list[0].t : null, to: list.length ? list.at(-1).t : null, reachedStart, ended, ...problems },
-      people: dir.people, messages,
+      format: 'chat-recap-2',
+      group: title(chat),
+      withText,
+      coverage: { askedFrom: since, from: list[0]?.t ?? null, to: list.at(-1)?.t ?? null, reachedStart, ended, ...problems },
+      people: dir.people,
+      messages,
     };
   }
 
