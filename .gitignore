@@ -6,4 +6,3 @@ chat-recap*.json
 group-chat-export*.json
 
 node_modules/
-extension/*.js

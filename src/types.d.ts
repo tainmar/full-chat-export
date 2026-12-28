@@ -5,6 +5,11 @@ type EndReason =
   | 'start-of-history'
   | 'stopped'
   | 'phone-stopped-answering'
+  | 'only-on-phone'
+  | 'needs-permission'
+  | 'withheld'
+  | 'still-loading'
+  | 'paused-by-whatsapp'
   | 'request-limit'
   | 'error';
 
@@ -134,7 +139,8 @@ interface WaChat {
   id: WaWid;
   formattedTitle?: string;
   name?: string;
-  endOfHistoryTransferType?: number;
+  t?: number;
+  endOfHistoryTransferType?: number | null;
   msgs: {
     getModelsArray(): WaMessage[];
     msgLoadState?: {
@@ -176,6 +182,13 @@ interface WaModules {
   WAWebSendNonMessageDataRequest: {
     sendPeerDataOperationRequest(type: number, options: { chatId: WaWid }): Promise<void>;
   };
+  WAWebSyncGatingUtils: {
+    isHistorySyncOnDemandEnabled(): boolean;
+    isHistorySyncOnDemandCompleteCompanionEnabled(): boolean;
+  };
+  WAWebNonMessageDataRequestHistorySyncOnDemandUtils: {
+    historySyncOnDemandRequestsFailureRecord: { disableRequestSending: boolean };
+  };
   WAWebWidFactory: {
     createWid(id: string): WaWid;
   };
@@ -195,6 +208,7 @@ interface WaModules {
 
 interface GroupEntry {
   title: string;
+  last: number;
   chat: WaChat;
 }
 
@@ -207,8 +221,11 @@ interface ChatRecapReader {
   groups(): GroupEntry[];
   local(chat: WaChat, since: number): Promise<void>;
   older(chat: WaChat, since: number, options?: OlderOptions): Promise<Exclude<EndReason, 'error'>>;
+  blocked(chat: WaChat): EndReason | '';
   collect(chat: WaChat, since: number, withText: boolean, ended?: EndReason | null): Promise<ChatRecap>;
 }
+
+type ChatRecapFind = <T>(query: string, items: readonly T[], name: (item: T) => string) => T[];
 
 interface ChatRecapCheck {
   textFrom(file: Blob): Promise<string>;
@@ -218,5 +235,6 @@ interface ChatRecapCheck {
 interface Window {
   chatRecapReader: ChatRecapReader;
   chatRecapCheck: ChatRecapCheck;
+  chatRecapFind: ChatRecapFind;
   require<K extends keyof WaModules>(name: K): WaModules[K];
 }

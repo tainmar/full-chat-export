@@ -1,4 +1,4 @@
-// node test/run.js   (needs Playwright with Chromium)
+// node test/run.js [part of a test's name]   (needs Playwright with Chromium)
 const A = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { openMock } = require('./browser');
 
@@ -48,8 +48,7 @@ const dir = fs.mkdtempSync(os.tmpdir() + '/recap-in-'), put = (name, b) => { fs.
 const tests = {
   async 'reads everything, once, with the right people'() {
     const b = await openMock(data);
-    A.deepEqual(await b.page.getByLabel('Group').locator('option').allTextContents(), ['Test group 2026']);
-    A.match(await b.run(/Read this browser/, 'Read from'), /Older messages are still missing/);
+    A.match(await b.run(/Read this browser/, 'Read from'), /Messages before .* are missing\. Use step 2/);
     A.equal(await b.page.evaluate(() => mock.requests), 0);
     A.match(await b.run(/Get older/, 'nothing older'), /whole period is covered.*1 messages with unreadable reactions.*1 messages WhatsApp has not decrypted/s);
     const j = await b.saveFile(), at = i => j.messages.find(m => m.time === messages[i].t), who = id => j.people.find(p => p.id === id)?.name;
@@ -69,8 +68,8 @@ const tests = {
   },
   async 'reads nothing, not even group names, until you agree'() {
     const b = await openMock(data, { stayClosed: true }), reads = () => b.page.evaluate(() => mock.reads); await b.button('Export group').click(); await b.page.getByText('Group Chat Exporter is unofficial').waitFor(); await b.page.getByRole('heading', { name: 'Before you start' }).waitFor();
-    A.equal(await reads(), 0); A.equal(await b.page.getByLabel('Group').isVisible(), false); A.equal(await b.page.getByLabel('Group').locator('option').count(), 0); await b.button('Not now').click(); await b.button('Export group').click(); await b.button('I agree').waitFor(); A.equal(await reads(), 0);
-    await b.button('I agree').click(); await b.page.getByLabel('Group').waitFor(); A(await reads() > 0); await b.button('Close').click(); await b.button('Export group').click(); await b.page.getByLabel('Group').waitFor(); A.equal(await b.button('I agree').count(), 0); A.deepEqual(b.errors, []); await b.ctx.close();
+    A.equal(await reads(), 0); A.equal(await b.group.count(), 0); A.equal(await b.page.getByRole('option', { includeHidden: true }).count(), 0); await b.button('Not now').click(); await b.button('Export group').click(); await b.button('I agree').waitFor(); A.equal(await reads(), 0);
+    await b.button('I agree').click(); await b.group.waitFor(); A(await reads() > 0); await b.button('Close').click(); await b.button('Export group').click(); await b.group.waitFor(); A.equal(await b.button('I agree').count(), 0); A.deepEqual(b.errors, []); await b.ctx.close();
   },
   async 'finds reactions even when WhatsApp forgets to flag them'() {
     const some = messages.map((m, i) => i % 3 ? m : { ...m, hasReaction: false, rx: [['a@lid', '👍']] });
@@ -84,7 +83,46 @@ const tests = {
   },
   async 'says so when the phone stops answering'() {
     const b = await openMock(data, { phoneFails: true }); await b.run(/Read this browser/, 'Read from');
-    A.match(await b.run(/Get older/, 'stopped answering'), /still missing/); const j = await b.saveFile(); A.equal(j.coverage.reachedStart, false); A.equal(j.messages.length, 600); await b.ctx.close();
+    A.match(await b.run(/Get older/, 'didn’t send anything older'), /Messages before .* are missing\.(?! Use step 2)/); const j = await b.saveFile(); A.equal(j.coverage.reachedStart, false); A.equal(j.messages.length, 600); await b.ctx.close();
+  },
+  async 'starts on 1 January of last year, or of this year from November'() {
+    const first = async (today, zone) => { const b = await openMock(data, { today, pickNothing: true }, zone); const v = await b.from.inputValue(); await b.ctx.close(); return v; };
+    A.deepEqual(await Promise.all([first('2027-01-01T12:00:00Z'), first('2027-10-31T12:00:00Z'), first('2027-11-01T12:00:00Z'), first('2026-12-28T12:00:00Z'), first('2026-12-31T23:30:00Z', 'Asia/Tokyo')]), ['2026-01-01', '2026-01-01', '2027-01-01', '2026-01-01', '2026-01-01']);
+  },
+  async 'reads from the date you type, and no earlier'() {
+    const b = await openMock(data, { from: '2025-03-15' }), midnight = Date.UTC(2025, 2, 14, 23) / 1000; await b.run(/Read this browser/, 'Read from'); A.match(await b.run(/Get older/, 'Reached the date'), /whole period is covered/);
+    const j = await b.saveFile(); A.equal(j.coverage.askedFrom, midnight, 'midnight in Paris'); A.equal(j.messages.length, messages.filter(m => m.t >= midnight).length); A(j.messages.length < N - 1);
+    A.equal(await b.button(/Get older/).isDisabled(), true); await b.from.fill(''); await b.status.filter({ hasText: 'Choose a start date' }).waitFor(); A.equal(await b.button(/Read this browser/).isDisabled(), true);
+    await b.from.fill('2999-01-01'); A.equal(await b.button(/Read this browser/).isDisabled(), true); await b.from.fill('2026-01-01'); A.equal(await b.button(/Read this browser/).isDisabled(), false); A.equal(await b.button(/Save file/).isDisabled(), true); await b.ctx.close();
+  },
+  async 'finds a group from a few letters, even with mistakes'() {
+    const others = ['Vacances Été 🏖️', 'Lake house crew', 'Famille Durand', 'Foot du jeudi', 'Boulot', 'Les amis de Zoé'], b = await openMock({ ...data, others }, { pickNothing: true });
+    const names = () => b.page.getByRole('option').allTextContents(), find = async q => { await b.group.fill(q); return names(); };
+    A.deepEqual(await names(), ['Vacances Été 🏖️', 'Test group 2026', 'Boulot', 'Famille Durand', 'Foot du jeudi', 'Lake house crew', 'Les amis de Zoé'], 'the latest first, and no one-to-one chat');
+    for (const [q, want] of [['ete', 0], ['vacnaces', 0], ['🏖️', 0], ['house lake', 1], ['lakehouse', 1], ['lhc', 1], ['LAKE HOSUE', 1], ['fmll', 2], ['durant', 2], ['jeudi', 3], ['zoe', 5]]) A.deepEqual(await find(q), [others[want]], q);
+    A.deepEqual(await find('xyzxyz'), []); A.match(await b.status.textContent(), /No group has a name like that/); A.equal(await b.button(/Read this browser/).isDisabled(), true);
+    // By keyboard. Typing here must not reach WhatsApp's own shortcuts.
+    await b.group.fill(''); await b.page.keyboard.type('e'); A((await names()).length > 1); await b.page.keyboard.press('ArrowDown'); const second = (await names())[1]; A.equal(await b.page.getByRole('option', { selected: true }).textContent(), second);
+    await b.page.keyboard.press('Enter'); A.equal(await b.group.inputValue(), second); A.equal((await names()).length, 0); A.equal(await b.button(/Read this browser/).isDisabled(), false); A.equal(await b.page.evaluate(() => mock.keys), 0);
+    await b.page.keyboard.type('test'); A.equal(await b.button(/Read this browser/).isDisabled(), true, 'typing again clears the choice'); await b.page.keyboard.press('Escape'); A.equal((await names()).length, 0); await b.page.keyboard.press('ArrowDown'); await b.page.keyboard.press('Enter');
+    await b.run(/Read this browser/, 'Read from'); A.equal((await b.saveFile()).group, 'Test group 2026'); A.deepEqual(b.errors, []); await b.ctx.close();
+  },
+  async 'stops where WhatsApp Web stops, and keeps what it got'() {
+    const asked = b => b.page.evaluate(() => mock.requests), locked = async b => A.equal(await b.button(/Get older/).isDisabled(), true);
+    const at = async (options, f) => { const b = await openMock(data, options); await f(b); A.deepEqual(b.errors, []); await b.ctx.close(); };
+    await Promise.all([
+      at({ wall: 900 }, async b => {   // the phone gives some history, then WhatsApp Web closes the door
+        await b.run(/Read this browser/, 'Read from'); const said = await b.run(/Get older/, 'can’t go further back'); A.match(said, /900 messages.*Messages before .* are missing/s); A.equal(await asked(b), 2); await locked(b);
+        const j = await b.saveFile(); A.equal(j.messages.length, 900); A.equal(j.coverage.reachedStart, false); A.equal(j.coverage.ended, 'only-on-phone');
+      }),
+      at({ state: 4 }, async b => { A.match(await b.run(/Read this browser/, 'Read from'), /300 messages.*can’t go further back.*Export chat/s); await locked(b); A.equal(await asked(b), 0); A.equal((await b.saveFile()).messages.length, 300); }),
+      ...[3, 5, 99, null].map(state => at({ state }, async b => { await b.run(/Read this browser/, 'can’t go further back'); await locked(b); A.equal(await asked(b), 0); })),
+      at({ state: 6 }, async b => { await b.run(/Read this browser/, 'advanced chat privacy'); await locked(b); A.equal(await asked(b), 0); }),
+      at({ state: 2 }, async b => { await b.run(/Read this browser/, 'still loading'); await b.run(/Get older/, 'still loading'); A.equal(await asked(b), 0); }),
+      at({ paused: true }, async b => { await b.run(/Read this browser/, 'has paused these requests'); A.equal(await asked(b), 0); }),
+      at({ state: 5, unlocked: true }, async b => { await b.run(/Read this browser/, 'Use step 2'); await b.run(/Get older/, 'turn on All chat history'); A.equal(await asked(b), 1); }),
+      at({ state: 1 }, async b => { A.match(await b.run(/Read this browser/, 'Read from'), /whole period is covered/); await locked(b); }),
+    ]);
   },
   async 'proves completeness against WhatsApp’s own export, in every layout'() {
     const b = await openMock(data); await b.run(/Read this browser/, 'Read from'); await b.run(/Get older/, 'nothing older');
@@ -103,6 +141,6 @@ const tests = {
   },
 };
 (async () => {
-  const done = await Promise.all(Object.entries(tests).map(async ([name, f]) => { try { await f(); console.log('ok  ', name); return true; } catch (e) { console.log('FAIL', name, '\n    ', e.message.slice(0, 700)); return false; } }));
+  const done = await Promise.all(Object.entries(tests).filter(([name]) => name.includes(process.argv[2] || '')).map(async ([name, f]) => { try { await f(); console.log('ok  ', name); return true; } catch (e) { console.log('FAIL', name, '\n    ', e.message.slice(0, 700)); return false; } }));
   console.log(`${done.filter(Boolean).length} of ${done.length} passed`); process.exit(done.every(Boolean) ? 0 : 1);
 })();

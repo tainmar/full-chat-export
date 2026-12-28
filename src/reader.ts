@@ -10,7 +10,7 @@ window.chatRecapReader = ((): ChatRecapReader => {
   }
 
   const PAUSE = 4000;          // between two requests to the phone
-  const PATIENCE = 60000;      // how long to wait for the phone to answer
+  const PATIENCE = 30000;      // WhatsApp ignores answers after 10 seconds, then needs time to store them
   const MAX_REQUESTS = 1000;
   const SAMPLE = 100;          // unflagged messages checked for missed reactions
 
@@ -23,7 +23,7 @@ window.chatRecapReader = ((): ChatRecapReader => {
   const title = (c: WaChat): string => c.formattedTitle || c.name || '';
   const all = (chat: WaChat): WaMessage[] => chat.msgs.getModelsArray();
   const oldest = (chat: WaChat): number => all(chat).reduce((t, m) => Math.min(t, m.t || Infinity), Infinity);
-  const groups = (): GroupEntry[] => store().Chat.getModelsArray().filter(c => key(c.id).endsWith('@g.us')).map(chat => ({ title: title(chat), chat }));
+  const groups = (): GroupEntry[] => store().Chat.getModelsArray().filter(c => key(c.id).endsWith('@g.us')).map(chat => ({ title: title(chat), last: chat.t || 0, chat }));
 
   // Load what this browser already holds.
   async function local(chat: WaChat, since: number): Promise<void> {
@@ -37,7 +37,23 @@ window.chatRecapReader = ((): ChatRecapReader => {
     }
   }
 
-  const phoneHasNoMore = (chat: WaChat): boolean => chat.endOfHistoryTransferType === 1;
+  // How far WhatsApp Web says it can go back in a chat (its own numbers, from WAWebChatConstants).
+  const MORE = 0, START = 1, LOADING = 2, LOCKED = 5, WITHHELD = 6;
+  const history = (chat: WaChat): number | null => chat.endOfHistoryTransferType ?? null;
+  const allows = (name: keyof WaModules['WAWebSyncGatingUtils'], unknown: boolean): boolean => attempt(() => mod('WAWebSyncGatingUtils')[name](), unknown);
+
+  // Why asking the phone is useless now, or '' if WhatsApp Web itself would ask. In any other state it shows
+  // "Use WhatsApp on your phone to see older messages" and ignores what the phone sends.
+  function blocked(chat: WaChat): Exclude<EndReason, 'error'> | '' {
+    const state = history(chat);
+    if (state === START) return 'start-of-history';
+    if (state === LOADING) return 'still-loading';
+    if (state === WITHHELD) return 'withheld';
+    const can = state === MORE || (state === LOCKED && allows('isHistorySyncOnDemandCompleteCompanionEnabled', false));
+    if (!can || !allows('isHistorySyncOnDemandEnabled', true)) return 'only-on-phone';
+    const paused = attempt(() => mod('WAWebNonMessageDataRequestHistorySyncOnDemandUtils').historySyncOnDemandRequestsFailureRecord.disableRequestSending, false);
+    return paused ? 'paused-by-whatsapp' : '';
+  }
 
   // Ask the phone for older messages until `since`. Returns why it ended.
   async function older(
@@ -46,21 +62,25 @@ window.chatRecapReader = ((): ChatRecapReader => {
     { progress = () => {}, stopped = () => false }: OlderOptions = {},
   ): Promise<Exclude<EndReason, 'error'>> {
     const { sendPeerDataOperationRequest } = mod('WAWebSendNonMessageDataRequest');
-    for (let requests = 0; oldest(chat) > since; requests++) {
-      if (stopped()) return 'stopped';
-      if (phoneHasNoMore(chat)) return 'start-of-history';
-      if (requests >= MAX_REQUESTS) return 'request-limit';
+    let why: Exclude<EndReason, 'error'> | '' = '';
+    for (let requests = 0; !why; requests++) {
       const before = oldest(chat);
+      why = before <= since ? 'reached-date' : stopped() ? 'stopped' : blocked(chat) || (requests >= MAX_REQUESTS ? 'request-limit' : '');
+      if (why) break;
       await sendPeerDataOperationRequest(3, { chatId: chat.id });   // 3 = older history of one chat
-      for (let waited = 0; waited < PATIENCE && oldest(chat) >= before && !stopped() && !phoneHasNoMore(chat); waited += 2000) {
+      for (let waited = 0; waited < PATIENCE && oldest(chat) >= before && !stopped() && !blocked(chat); waited += 2000) {
         await wait(2000);
         await local(chat, since);
       }
-      if (oldest(chat) >= before && !stopped() && !phoneHasNoMore(chat)) return 'phone-stopped-answering';
-      progress(all(chat).length, oldest(chat));
-      await wait(PAUSE);
+      if (oldest(chat) < before) {
+        progress(all(chat).length, oldest(chat));
+        await wait(PAUSE);
+      } else if (!stopped() && !blocked(chat)) {
+        why = history(chat) === LOCKED ? 'needs-permission' : 'phone-stopped-answering';
+      }
     }
-    return 'reached-date';
+    await local(chat, since);   // the last messages can arrive together with the refusal
+    return oldest(chat) <= since ? 'reached-date' : why || 'stopped';
   }
 
   // One entry per human. WhatsApp can know the same person by a phone number and by an
@@ -143,7 +163,7 @@ window.chatRecapReader = ((): ChatRecapReader => {
   }
 
   // Everything in the period, in the "chat-recap-2" format described in the README.
-  async function collect(chat: WaChat, since: number, withText: boolean, ended: EndReason | null = null): Promise<ChatRecap> {
+  async function collect(chat: WaChat, since: number, withText: boolean, ended: EndReason | null = blocked(chat) || null): Promise<ChatRecap> {
     const dir = directory(), seen = new Set<string>();
     const list = all(chat)
       .filter(m => m.t >= since && !SKIP.includes(m.type || '') && !seen.has(key(m.id)) && Boolean(seen.add(key(m.id))))
@@ -193,7 +213,7 @@ window.chatRecapReader = ((): ChatRecapReader => {
       }
     }
     const start = oldest(chat);
-    const reachedStart = start <= since || phoneHasNoMore(chat);
+    const reachedStart = start <= since || history(chat) === START;
     return {
       format: 'chat-recap-2',
       group: title(chat),
@@ -204,5 +224,5 @@ window.chatRecapReader = ((): ChatRecapReader => {
     };
   }
 
-  return { groups, local, older, collect };
+  return { groups, local, older, blocked, collect };
 })();

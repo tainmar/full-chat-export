@@ -6,6 +6,7 @@
     "moduleDetection": "auto",
     "rootDir": "src",
     "outDir": "extension",
+    "newLine": "lf",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,

@@ -19,6 +19,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run build
+      # extension/ is what people install, so it must be exactly what src/ compiles to.
+      - run: git diff --exit-code extension/ && test -z "$(git ls-files --others --exclude-standard extension/)"
       - run: npx playwright install --with-deps chromium
       - run: npm test
