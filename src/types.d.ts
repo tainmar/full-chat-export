@@ -43,7 +43,6 @@ interface RecapMessage {
   seconds?: number;
   edited?: true;
   forwarded?: true;
-  viewOnce?: true;
   options?: (string | null)[];
   votes?: RecapVote[];
   reactions?: RecapReaction[];
@@ -59,6 +58,7 @@ interface RecapCoverage {
   votesUnreadable: number;
   notDecrypted: number;
   repliesToMissingMessage: number;
+  leftOut: number;        // disappearing and "view once" messages, never saved
 }
 
 interface CheckResult {
@@ -131,6 +131,7 @@ interface WaMessage {
   latestEditMsgKey?: unknown;
   isForwarded?: boolean;
   isViewOnce?: boolean;
+  ephemeralDuration?: number | null;
   hasReaction?: boolean;
 }
 

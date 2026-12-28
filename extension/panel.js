@@ -81,6 +81,7 @@
     const busy = (on) => { running = on; for (const b of [read, older, check, save, pick, from, text])
         b.disabled = on; stop.hidden = !on; if (!on)
         ready(); };
+    const leftOut = (n) => `${n} disappearing or “view once” message${n === 1 ? '' : 's'} left out on purpose.`;
     // `asked` is true after step 2, when the first line already says why it stopped.
     const report = (first, asked = false) => {
         if (!data)
@@ -92,8 +93,10 @@
             [c.votesUnreadable, 'polls with unreadable votes'],
             [c.notDecrypted, 'messages WhatsApp has not decrypted'],
         ].filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`);
+        if (c.leftOut)
+            lost.push(leftOut(c.leftOut));
         const start = day(c.from ?? 0);
-        status.textContent = (!data.messages.length ? [first, 'No messages found for this period.', next] : [first,
+        status.textContent = (!data.messages.length ? [first, 'No messages to save for this period.', next, ...lost] : [first,
             `${data.messages.length} messages since ${start}, ${rx.length} reactions from ${new Set(rx.map(r => r.by)).size} people, ${data.messages.filter(m => 'replyTo' in m).length} replies.`,
             c.reachedStart ? 'The whole period is covered.' : `Messages before ${start} are missing. ${next}`.trim(), ...lost]).filter(Boolean).join('\n');
     };
@@ -224,6 +227,7 @@
             data.check = data.withText ? r : { ...r, notices: {} }; // the notices quote a few words, so they stay out of a file without text
             status.textContent = [gone ? `${r.found} of ${r.official} messages found, ${gone} missing.` : `Nothing is missing: all ${r.official} messages in WhatsApp’s own export were found.`,
                 ...months.slice(0, 6).map(([m, n]) => `${m}: ${n} missing`), months.length > 6 ? `and ${months.length - 6} more months` : '',
+                gone && data.coverage.leftOut ? leftOut(data.coverage.leftOut) : '',
                 notices.length ? `Not counted, because they look like notices: ${notices.reduce((n, [, c]) => n + c, 0)} lines such as ${notices.slice(0, 3).map(([t, c]) => `“${t}…” (${c})`).join(', ')}.` : '',
                 r.votes.official ? `Poll votes: ${r.votes.found} of ${r.votes.official}.` : '',
                 `Reactions cannot be compared this way, because WhatsApp’s export leaves them out.`].filter(Boolean).join('\n');
