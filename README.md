@@ -12,6 +12,8 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 
 ## Use it
 
+First build the extension with `npm ci && npm run build` (compiles `src/*.ts` into unminified JS in `extension/`).
+
 1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/`.
 2. Open or reload `web.whatsapp.com`, wait for the chats, click **Export group**, read what it says, click **I agree** and choose a group.
 3. **Read this browser** takes what the browser already has. It contacts nobody.
@@ -29,7 +31,7 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 | Polls: options and who voted for what | |
 | Voice note and video length, edits, forwards, mentions, people joining and leaving | |
 
-The extension makes no network calls of its own and asks for no Chrome permissions beyond running on `web.whatsapp.com`. The code is about 370 lines, not minified.
+The extension makes no network calls of its own and asks for no Chrome permissions beyond running on `web.whatsapp.com`. The TypeScript source in `src/` compiles cleanly to unminified JavaScript in `extension/`.
 
 ## Is it safe?
 
@@ -37,7 +39,7 @@ The extension makes no network calls of its own and asks for no Chrome permissio
 
 **What to know before installing**
 
-- Any extension that runs on WhatsApp Web could technically see everything open there. That is true of this one too, so read the code first: about 370 lines, not minified, in `extension/`.
+- Any extension that runs on WhatsApp Web could technically see everything open there. That is true of this one too, so read the code first in `src/` (compiled without minification into `extension/`).
 - It uses WhatsApp Web in a way WhatsApp doesn't support. That may break its terms, and WhatsApp could restrict your account. If you can't risk that, use WhatsApp's own "Export chat".
 - The file holds the messages of everyone in the group. Tell them, share it with care, and delete it when you're done.
 - Install it only from this repository. It is not in the Chrome Web Store, so a listing with this name is not ours.
@@ -77,7 +79,7 @@ The tests run the extension in Chrome on a simulated WhatsApp Web with invented 
 
 ## Publishing
 
-`store/listing.md` holds the Chrome Web Store text. `node store/images.js` makes the icons and pictures. The package is the content of `extension/`, zipped.
+`store/listing.md` holds the Chrome Web Store text. `node store/images.js` makes the icons and pictures. Run `npm run build`, then zip the content of `extension/`.
 
 ## Licence
 
