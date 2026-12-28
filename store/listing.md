@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Copy each block into the matching field. Submit only after a successful test on the real WhatsApp Web, then remove "not yet confirmed" from the README.
+Copy each block into the matching field. Submit it as Private first. After a successful test on the real WhatsApp Web, remove "not yet confirmed" from the README and make it Unlisted.
 
 ## Store listing
 
@@ -72,15 +72,17 @@ Tick all three certifications. They are true: data is not sold, not used for any
 
 ## Distribution
 
-Free. All regions. Visibility: **Unlisted** at first, so only people with the link can install it.
+Free. All regions. Visibility: **Private** first (only the trusted testers named in the settings), then **Unlisted** once it works on the real WhatsApp Web, so that anyone with the link can install it.
 
 ## Test instructions
 
+At most 500 characters.
+
 ```
 Needs a WhatsApp account linked to WhatsApp Web, in at least one group. The extension has no login of its own.
-1. Open https://web.whatsapp.com and wait for the chats to load.
+1. Open https://web.whatsapp.com and wait for the chats.
 2. Click "Export group" at the bottom right, then "I agree".
-3. Choose a group from the list and click "1. Read this browser".
-4. Click "4. Save file". A file named group-chat-export.json is saved.
-Step 2 in the panel is optional and needs the phone to be online. Step 3 is optional and needs WhatsApp's own "Export chat" file.
+3. Choose a group and click "1. Read this browser".
+4. Click "4. Save file". It saves group-chat-export.json.
+Panel step 2 is optional and needs the phone online. Step 3 is optional and needs WhatsApp's own "Export chat" file.
 ```
