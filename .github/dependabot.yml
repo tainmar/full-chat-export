@@ -1,0 +1,24 @@
+# Routine updates: one pull request a month per ecosystem, major versions apart.
+# Security updates ignore this schedule and the cooldown.
+version: 2
+updates:
+  # If a TypeScript update fails the check on extension/, run `npm run build` on its branch and commit the result.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
