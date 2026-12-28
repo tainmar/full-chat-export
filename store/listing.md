@@ -16,8 +16,8 @@ Save one WhatsApp group to a file on your computer, with what WhatsApp's own exp
 HOW IT WORKS
 1. Open WhatsApp Web and click "Export group".
 2. Read what the extension does and agree.
-3. Choose a group and read what your browser already has.
-4. If you need more, ask your phone for older messages.
+3. Search for a group, choose a start date and read what your browser already has.
+4. If you need more, ask your phone for older messages. It stops where WhatsApp Web can't go further back, and tells you which dates are missing.
 5. Compare the result with WhatsApp's own export to see if anything is missing.
 6. Save the file.
 
@@ -30,6 +30,7 @@ The file stays on your computer. There is no server, no account and no tracking.
 BEFORE YOU INSTALL
 - WhatsApp doesn't support this kind of tool. Using it may break WhatsApp's terms, and WhatsApp could restrict your account.
 - The messages belong to everyone in the group. Tell them first.
+- WhatsApp Web often doesn't hold a group's full history. Older messages can stay on your phone only.
 - It works with groups only, not one-to-one chats.
 ```
 
@@ -37,8 +38,8 @@ BEFORE YOU INSTALL
 
 **Store icon:** `extension/icons/128.png`. **Screenshots:** `store/1-save.png`, `store/2-check.png`, `store/3-agree.png`. **Small promo tile:** `store/small-tile.png`.
 
-**Homepage URL:** https://github.com/tainmar/full-chat-export
-**Support URL:** https://github.com/tainmar/full-chat-export/issues
+**Homepage URL:** https://github.com/tainmar/group-chat-exporter
+**Support URL:** https://github.com/tainmar/group-chat-exporter/issues
 **Mature content:** no.
 
 ## Privacy
@@ -66,7 +67,7 @@ The extension reads the group the user chooses from their open WhatsApp Web tab,
 
 Tick all three certifications. They are true: data is not sold, not used for anything else, and not used for credit decisions.
 
-**Privacy policy URL:** https://github.com/tainmar/full-chat-export/blob/main/PRIVACY.md
+**Privacy policy URL:** https://github.com/tainmar/group-chat-exporter/blob/main/PRIVACY.md
 
 ## Distribution
 
@@ -78,7 +79,7 @@ Free. All regions. Visibility: **Unlisted** at first, so only people with the li
 Needs a WhatsApp account linked to WhatsApp Web, in at least one group. The extension has no login of its own.
 1. Open https://web.whatsapp.com and wait for the chats to load.
 2. Click "Export group" at the bottom right, then "I agree".
-3. Choose a group and click "1. Read this browser".
+3. Choose a group from the list and click "1. Read this browser".
 4. Click "4. Save file". A file named group-chat-export.json is saved.
 Step 2 in the panel is optional and needs the phone to be online. Step 3 is optional and needs WhatsApp's own "Export chat" file.
 ```

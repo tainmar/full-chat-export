@@ -40,6 +40,6 @@ Group Chat Exporter's use of user data complies with the [Chrome Web Store User 
 
 ## Changes and questions
 
-Changes appear on this page, with their history. For questions, [open an issue](https://github.com/tainmar/full-chat-export/issues), without attaching a real chat.
+Changes appear on this page, with their history. For questions, [open an issue](https://github.com/tainmar/group-chat-exporter/issues), without attaching a real chat.
 
 Unofficial: not made by, or affiliated with, WhatsApp or Meta.

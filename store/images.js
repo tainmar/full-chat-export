@@ -19,7 +19,7 @@ const SHOTS = [
   await draw(out('small-tile.png'), 440, 280, `<svg width="440" height="280" style="display:block"><g fill="${INK}"><rect x="112" y="152" width="56" height="78" rx="8"/><rect x="192" y="50" width="56" height="180" rx="8"/><rect x="272" y="108" width="56" height="122" rx="8"/></g></svg>`, '#ffdc3c');
   await br.close();
   await Promise.all(SHOTS.map(async ([file, color, words, act]) => {
-    const b = await openMock(data, act ? {} : { stayClosed: true }, 'Europe/Paris', { viewport: { width: 1120, height: 700 }, deviceScaleFactor: 8 / 7 });
+    const b = await openMock(data, act ? { from: '2026-01-01' } : { stayClosed: true }, 'Europe/Paris', { viewport: { width: 1120, height: 700 }, deviceScaleFactor: 8 / 7 });
     if (act) await act(b); else await b.button('Export group').click();
     await b.page.evaluate(async ({ color, words, font, ink }) => {
       if (font) { const f = new FontFace('Bricolage', new Uint8Array(font).buffer, { weight: '200 800' }); await f.load(); document.fonts.add(f); }

@@ -2,7 +2,7 @@
 
 A Chrome extension that saves one WhatsApp group from your own WhatsApp Web tab to a file: messages, replies, reactions and poll votes. It has no server, and the code is short enough to read before you install it.
 
-**Status:** tested against a simulated WhatsApp Web, not yet confirmed on the real one. It handles groups only, not one-to-one chats.
+**Status:** tested against a simulated WhatsApp Web, not yet confirmed on the real one. The functions it calls were checked against WhatsApp Web's public code in December 2026. It handles groups only, not one-to-one chats.
 
 Unofficial: not made by, or affiliated with, WhatsApp or Meta. It saves the file that [the WhatsApp Wrapped website](https://whatswrapped.procrastination.land) turns into a guessing game.
 
@@ -12,14 +12,15 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 
 ## Use it
 
-First build the extension with `npm ci && npm run build` (compiles `src/*.ts` into unminified JS in `extension/`).
+No build needed: `extension/` holds the compiled files. If you change `src/*.ts`, run `npm ci && npm run build` and commit both.
 
 1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/`.
-2. Open or reload `web.whatsapp.com`, wait for the chats, click **Export group**, read what it says, click **I agree** and choose a group.
-3. **Read this browser** takes what the browser already has. It contacts nobody.
-4. **Get older messages from my phone** asks the phone for the rest. Keep WhatsApp open on the phone. This may break WhatsApp's terms.
-5. **Check nothing is missing** compares the result with the ZIP from "Export chat" on the phone (without media) and lists missing messages by month.
-6. **Save file** writes `group-chat-export.json`.
+2. Open or reload `web.whatsapp.com`, wait for the chats, click **Export group**, read what it says, click **I agree** and choose a group. The search forgives typing mistakes and missing accents.
+3. Pick the date to start **From**. It begins on 1 January of last year, or of this year from November.
+4. **Read this browser** takes what the browser already has. It contacts nobody.
+5. **Get older messages from my phone** asks the phone for the rest. Keep WhatsApp open on the phone. This may break WhatsApp's terms. It stops at your date, or earlier if WhatsApp Web can't go further back.
+6. **Check nothing is missing** compares the result with the ZIP from "Export chat" on the phone (without media) and lists missing messages by month.
+7. **Save file** writes `group-chat-export.json`.
 
 ## What is saved
 
@@ -50,7 +51,17 @@ Found a problem? Open an issue, but never attach a real chat.
 ## How completeness is checked
 
 - **Reached the start?** `coverage.reachedStart` is true only if the period asked for was reached or the phone said it has nothing older.
-- **Every message?** Step 5 pairs each message in WhatsApp's own export with one in the file. The export's notices ("X added Y") are listed separately, not counted as missing. A file saved without message text leaves them out.
+- **Stopped early?** WhatsApp Web decides how far back it can go. When it shows "Use WhatsApp on your phone to see older messages", nothing older can be read there, so the extension stops asking, says which dates are missing and keeps what it has. `coverage.ended` gives the reason:
+
+  | `ended` | Why it stopped |
+  |---|---|
+  | `reached-date`, `start-of-history` | It has the whole period |
+  | `only-on-phone` | WhatsApp Web can't go further back |
+  | `needs-permission` | "All chat history" is off for this browser on the phone |
+  | `withheld` | The group uses advanced chat privacy |
+  | `still-loading`, `paused-by-whatsapp`, `phone-stopped-answering`, `request-limit`, `stopped` | Trying again later can bring more |
+
+- **Every message?** **Check nothing is missing** pairs each message in WhatsApp's own export with one in the file. The export's notices ("X added Y") are listed separately, not counted as missing. A file saved without message text leaves them out.
 - **Reactions?** WhatsApp flags messages that have reactions. The reader tests that flag on a sample and, if it is wrong, asks for every message. Reactions that cannot be read are counted. There is no independent source to compare them with, so spot-check a few by hand.
 
 ## File format: `chat-recap-2`
@@ -71,7 +82,7 @@ Found a problem? Open an issue, but never attach a real chat.
 }
 ```
 
-`time` is in seconds. `replyTo` is the `n` of the original message, or `null` if it is not in the file. Optional fields are left out when empty. `check` exists only after step 5.
+`time` is in seconds. `replyTo` is the `n` of the original message, or `null` if it is not in the file. Optional fields are left out when empty. `check` exists only after **Check nothing is missing**.
 
 ## Tests
 
@@ -79,7 +90,7 @@ The tests run the extension in Chrome on a simulated WhatsApp Web with invented 
 
 ## Publishing
 
-`store/listing.md` holds the Chrome Web Store text. `node store/images.js` makes the icons and pictures. Run `npm run build`, then zip the content of `extension/`.
+`store/listing.md` holds the Chrome Web Store text. `node store/images.js` makes the icons and pictures. The package is the content of `extension/`, zipped.
 
 ## Licence
 
