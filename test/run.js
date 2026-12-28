@@ -1,6 +1,7 @@
 // node test/run.js [part of a test's name]   (needs Playwright with Chromium)
 const A = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { openMock } = require('./browser');
+const { chromium } = require('playwright');
 
 const START = Date.UTC(2021, 0, 3, 9) / 1000, N = 1500, STEP = 125000;
 const people = { 'a@lid': { name: 'Ana' }, 'b@lid': { pushname: 'Bob' }, '331@c.us': { pushname: 'Bob' }, 'me@lid': { name: 'Max' }, 'c@lid': {} };
@@ -150,6 +151,21 @@ const tests = {
       }),
       at({ wall: 900, wallState: 6 }, async b => { await b.run(/Read this browser/, 'Read from'); await b.button(/Get older/).click(); await says(b); }),   // switched on while the phone answers
     ]);
+  },
+  async 'installs from the downloaded folder and from the extension folder inside it'() {
+    const root = path.join(__dirname, '..'), read = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+    const inner = read('extension/manifest.json'), at = f => `extension/${f}`;
+    A.deepEqual(read('manifest.json'), {   // the same extension, whichever folder people pick
+      ...inner, icons: Object.fromEntries(Object.entries(inner.icons).map(([k, f]) => [k, at(f)])), content_scripts: inner.content_scripts.map(c => ({ ...c, js: c.js.map(at) })),
+    });
+    for (const folder of [root, path.join(root, 'extension')]) {
+      const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'profile-'));
+      const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', args: [`--disable-extensions-except=${folder}`, `--load-extension=${folder}`] });
+      await ctx.route('**/*', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><p>chats' }));
+      const page = await ctx.newPage(); await page.goto('https://web.whatsapp.com/');
+      await page.getByRole('button', { name: 'Export group' }).waitFor({ timeout: 10000 });
+      await ctx.close(); fs.rmSync(profile, { recursive: true, force: true });
+    }
   },
   async 'proves completeness against WhatsApp’s own export, in every layout'() {
     const b = await openMock(data); await b.run(/Read this browser/, 'Read from'); await b.run(/Get older/, 'nothing older');

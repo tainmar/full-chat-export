@@ -14,7 +14,7 @@ WhatsApp's own "Export chat" leaves out reactions, reply links and voter names. 
 
 No build needed: `extension/` holds the compiled files. If you change `src/*.ts`, run `npm ci && npm run build` and commit both.
 
-1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/`.
+1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the folder you downloaded and unzipped. (The `extension/` folder inside it works too: both load the same files.)
 2. Open or reload `web.whatsapp.com`, wait for the chats, click **Export group**, read what it says, click **I agree** and choose a group. The search forgives typing mistakes and missing accents.
 3. Pick the date to start **From**. It begins on 1 January of last year, or of this year from November.
 4. **Read this browser** takes what the browser already has. It contacts nobody.
