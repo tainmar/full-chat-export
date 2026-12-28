@@ -172,16 +172,21 @@ window.chatRecapReader = ((): ChatRecapReader => {
     return raw ? withNames(raw, m.mentionedJidList || [], dir) : '';
   }
 
+  // Disappearing and "view once" messages were sent on the understanding that they don't stay, so they are only counted.
+  // This is the rule WhatsApp Web uses for its own export.
+  const vanishes = (m: WaMessage): boolean => m.isViewOnce === true || Boolean(m.ephemeralDuration);
+
   // Everything in the period, in the "chat-recap-2" format described in the README.
   async function collect(chat: WaChat, since: number, withText: boolean, ended: EndReason | null = blocked(chat) || null): Promise<ChatRecap> {
     refuse(chat);
     const dir = directory(), seen = new Set<string>();
-    const list = all(chat)
+    const found = all(chat)
       .filter(m => m.t >= since && !SKIP.includes(m.type || '') && !seen.has(key(m.id)) && Boolean(seen.add(key(m.id))))
       .sort((a, b) => a.t - b.t);
+    const list = found.filter(m => !vanishes(m));
     const at = new Map<string, number>(list.map((m, i) => [m.id.id || key(m.id), i]));
     const messages: RecapMessage[] = [];
-    const problems = { reactionsUnreadable: 0, votesUnreadable: 0, notDecrypted: 0, repliesToMissingMessage: 0 };
+    const problems = { reactionsUnreadable: 0, votesUnreadable: 0, notDecrypted: 0, repliesToMissingMessage: 0, leftOut: found.length - list.length };
 
     // WhatsApp flags messages that have reactions. Test that flag on a sample before trusting it.
     const unflagged = list.filter(m => !m.hasReaction && !EVENTS.includes(m.type || ''));
@@ -214,7 +219,6 @@ window.chatRecapReader = ((): ChatRecapReader => {
       if (m.duration && ['ptt', 'audio', 'video'].includes(m.type || '')) out.seconds = Number(m.duration);
       if (m.latestEditMsgKey) out.edited = true;
       if (m.isForwarded) out.forwarded = true;
-      if (m.isViewOnce) out.viewOnce = true;
       if (m.type === 'poll_creation') {
         out.options = (m.pollOptions || []).map(o => withText ? o.name : null);
         try { out.votes = await readVotes(m, dir); } catch { problems.votesUnreadable++; }

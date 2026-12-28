@@ -29,7 +29,7 @@ No build needed: `extension/` holds the compiled files. If you change `src/*.ts`
 | Text, captions, author, time, shared locations | Photos, videos, audio, documents (only their type) |
 | Reactions: who, which emoji, when | Phone numbers held as contact ids (a number typed in a message stays) |
 | Replies: to which message, from whom | Other chats |
-| Polls: options and who voted for what | |
+| Polls: options and who voted for what | Disappearing and "view once" messages (only how many) |
 | Voice note and video length, edits, forwards, mentions, people joining and leaving | |
 
 The extension makes no network calls of its own and asks for no Chrome permissions beyond running on `web.whatsapp.com`. The TypeScript source in `src/` compiles cleanly to unminified JavaScript in `extension/`.
@@ -45,6 +45,7 @@ The extension makes no network calls of its own and asks for no Chrome permissio
 - The file holds the messages of everyone in the group. Tell them, share it with care, and delete it when you're done.
 - Install it only from this repository. It is not in the Chrome Web Store, so a listing with this name is not ours.
 - It refuses groups where someone turned on WhatsApp's advanced chat privacy, which blocks exporting. It uses the same rule as WhatsApp's own export, and doesn't look at those messages.
+- It leaves out disappearing and "view once" messages, as WhatsApp Web's own export code does. The file only says how many.
 - It never asks for your phone number, a login code or a QR scan.
 
 Found a problem? Open an issue, but never attach a real chat.
@@ -70,7 +71,7 @@ Found a problem? Open an issue, but never attach a real chat.
 {
   "format": "chat-recap-2", "group": "…", "withText": true,
   "coverage": { "askedFrom": 0, "from": 1609664400, "to": 1796900000, "reachedStart": true, "ended": "start-of-history",
-                "reactionsUnreadable": 0, "votesUnreadable": 0, "notDecrypted": 0, "repliesToMissingMessage": 0 },
+                "reactionsUnreadable": 0, "votesUnreadable": 0, "notDecrypted": 0, "repliesToMissingMessage": 0, "leftOut": 0 },
   "people": [{ "id": "p1", "name": "Ana", "me": true }],
   "messages": [
     { "n": 0, "time": 1609664400, "by": "p1", "type": "chat", "text": "hello",

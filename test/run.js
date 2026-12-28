@@ -81,6 +81,16 @@ const tests = {
     const j = await b.saveFile(); A(j.messages.length > 1000 && j.messages.every(m => !('text' in m))); A(!/Pizza|line \d/.test(JSON.stringify(j)));
     await b.compare(put('noText.txt', official('iphoneFr'))); const after = JSON.stringify((await b.saveFile()).check); A.match(after, /"official":1498/); A(!/Pizza|line|Ana|Bob/.test(after), after); await b.ctx.close();
   },
+  async 'leaves out disappearing and view-once messages, and says how many'() {
+    const vanish = { 30: { isViewOnce: true, type: 'image', caption: 'SECRET' }, 31: { ephemeralDuration: 86400, body: 'SECRET' }, 32: { ephemeralDuration: 0 }, 33: { quotedStanzaID: 'M31', quotedParticipant: 'a@lid' } };
+    const b = await openMock({ ...data, messages: messages.map((m, i) => ({ ...m, ...vanish[i] })) });
+    await b.run(/Read this browser/, 'Read from'); A.match(await b.run(/Get older/, 'nothing older'), /2 disappearing or “view once” messages left out on purpose/);
+    const j = await b.saveFile(); A.equal(j.coverage.leftOut, 2); A(!JSON.stringify(j).includes('SECRET'));
+    A(j.messages.some(m => /^line 32 /.test(m.text))); const reply = j.messages.find(m => /^line 33 /.test(m.text)); A.equal(reply.replyTo, null);
+    A.match(await b.compare(put('v.txt', official('iphoneFr'))), /2 missing.*2 disappearing or “view once” messages left out on purpose/s); await b.ctx.close();
+    const all = await openMock({ ...data, messages: messages.map(m => ({ ...m, ephemeralDuration: 604800 })) });
+    A.match(await all.run(/Read this browser/, 'Read from'), /No messages to save for this period.*disappearing/s); await all.ctx.close();
+  },
   async 'says so when the phone stops answering'() {
     const b = await openMock(data, { phoneFails: true }); await b.run(/Read this browser/, 'Read from');
     A.match(await b.run(/Get older/, 'didn’t send anything older'), /Messages before .* are missing\.(?! Use step 2)/); const j = await b.saveFile(); A.equal(j.coverage.reachedStart, false); A.equal(j.messages.length, 600); await b.ctx.close();

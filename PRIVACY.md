@@ -16,7 +16,7 @@ After that, it lists the names of your groups so you can choose one. From the gr
 - replies, reactions, polls and votes
 - people joining or leaving, and the type and length of media, but not the photos, videos, audio or documents themselves
 
-It doesn't read groups where someone turned on WhatsApp's advanced chat privacy, which blocks exporting.
+It doesn't read groups where someone turned on WhatsApp's advanced chat privacy, which blocks exporting. It leaves out disappearing and "view once" messages, and only counts them.
 
 It uses WhatsApp's internal contact ids, which can contain phone numbers, to tell people apart. They are not saved in the file. A phone number typed in a message, or shown as someone's name, stays.
 
