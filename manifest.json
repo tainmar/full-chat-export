@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Group Chat Exporter",
+  "version": "0.4.3",
+  "description": "Unofficial. Saves one WhatsApp Web group to a file on your computer, with reactions and replies. Nothing is uploaded.",
+  "icons": {
+    "16": "extension/icons/16.png",
+    "48": "extension/icons/48.png",
+    "128": "extension/icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["extension/check.js", "extension/reader.js", "extension/search.js", "extension/panel.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}
