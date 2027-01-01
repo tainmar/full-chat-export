@@ -3,7 +3,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node test/run.js"
+    "test": "npm run build && node test/run.js && node test/publish.js"
   },
   "devDependencies": {
     "playwright": "1.66.1",

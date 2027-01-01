@@ -91,7 +91,7 @@ The tests run the extension in Chrome on a simulated WhatsApp Web with invented 
 
 ## Publishing
 
-`store/listing.md` holds the Chrome Web Store text. `node store/images.js` makes the icons and pictures. The package is the content of `extension/`, zipped.
+`store/listing.md` holds the Chrome Web Store text and automatic publishing setup. `node store/images.js` makes the icons and pictures. The package is the content of `extension/`, zipped. Merging changes to `extension/` on `main` runs `.github/workflows/publish.yml` to upload and submit new versions automatically.
 
 ## Licence
 
