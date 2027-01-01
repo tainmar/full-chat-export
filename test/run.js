@@ -127,28 +127,28 @@ const tests = {
       }),
       at({ state: 4 }, async b => { A.match(await b.run(/Read this browser/, 'Read from'), /300 messages.*can’t go further back.*Export chat/s); await locked(b); A.equal(await asked(b), 0); A.equal((await b.saveFile()).messages.length, 300); }),
       ...[3, 5, 99, null].map(state => at({ state }, async b => { await b.run(/Read this browser/, 'can’t go further back'); await locked(b); A.equal(await asked(b), 0); })),
+      at({ state: 6 }, async b => { await b.run(/Read this browser/, 'advanced chat privacy'); await locked(b); A.equal(await asked(b), 0); const j = await b.saveFile(); A.equal(j.messages.length, 300); A.equal(j.coverage.ended, 'withheld'); }),
       at({ state: 2 }, async b => { await b.run(/Read this browser/, 'still loading'); await b.run(/Get older/, 'still loading'); A.equal(await asked(b), 0); }),
       at({ paused: true }, async b => { await b.run(/Read this browser/, 'has paused these requests'); A.equal(await asked(b), 0); }),
       at({ state: 5, unlocked: true }, async b => { await b.run(/Read this browser/, 'Use step 2'); await b.run(/Get older/, 'turn on All chat history'); A.equal(await asked(b), 1); }),
       at({ state: 1 }, async b => { A.match(await b.run(/Read this browser/, 'Read from'), /whole period is covered/); await locked(b); }),
     ]);
   },
-  async 'refuses groups with advanced chat privacy, and never looks at their messages'() {
-    const says = b => b.status.filter({ hasText: 'advanced chat privacy' }).waitFor(), off = async (b, ...names) => { for (const n of names) A.equal(await b.button(n).isDisabled(), true, String(n)); };
-    const at = async (options, f) => { const b = await openMock({ ...data, others: ['Open group'] }, options); await f(b); await says(b); await off(b, /Read this browser/, /Get older/, /Check nothing/, /Save file/); A.deepEqual(b.errors, []); await b.ctx.close(); };
+  async 'exports groups even when advanced chat privacy is on'() {
+    const at = async (options, f) => { const b = await openMock(data, options); await f(b); A.deepEqual(b.errors, []); await b.ctx.close(); };
     await Promise.all([
-      ...[{ privacy: 'old' }, { privacy: 'new' }, { privacy: 'rule' }, { state: 6 }].map(o => at(o, async b => {
-        await says(b); await b.from.fill('2026-01-01'); await b.page.getByLabel('Include message text').uncheck();
-        const refused = await b.page.evaluate(async () => { const R = chatRecapReader, tries = [() => R.local(mock.chat, 0), () => R.older(mock.chat, 0), () => R.collect(mock.chat, 0, true)]; let n = 0; for (const t of tries) await t().catch(e => { if (/advanced chat privacy/.test(e.message)) n++; }); return n; });
-        A.equal(refused, 3, 'the reader refuses too, not only the panel'); A.deepEqual(await b.page.evaluate(() => [mock.touched, mock.requests]), [0, 0], JSON.stringify(o));
-        await b.group.fill('open'); await b.page.keyboard.press('Enter'); await b.status.filter({ hasText: 'Now read this browser' }).waitFor(); A.equal(await b.button(/Read this browser/).isDisabled(), false, 'other groups still work');
-        await b.group.fill('test'); await b.page.keyboard.press('Enter');
+      ...[{ privacy: 'old' }, { privacy: 'new' }, { privacy: 'rule' }].map(o => at(o, async b => {
+        await b.run(/Read this browser/, 'Read from'); await b.run(/Get older/, 'nothing older');
+        const j = await b.saveFile(); A.equal(j.messages.length, N - 1, JSON.stringify(o)); A.equal(j.coverage.reachedStart, true);
       })),
-      at({}, async b => {   // switched on after reading: nothing can be saved any more
-        await b.run(/Read this browser/, 'Read from'); await b.page.evaluate(() => { mock.chat.acp2Setting = { enabled: true }; }); let saved = false; b.page.on('download', () => { saved = true; });
-        await b.button(/Save file/).click(); await says(b); A.equal(saved, false);
+      at({}, async b => {   // switched on after reading: still saves
+        await b.run(/Read this browser/, 'Read from'); await b.page.evaluate(() => { mock.chat.acp2Setting = { enabled: true }; });
+        A.equal((await b.saveFile()).messages.length, 300);
       }),
-      at({ wall: 900, wallState: 6 }, async b => { await b.run(/Read this browser/, 'Read from'); await b.button(/Get older/).click(); await says(b); }),   // switched on while the phone answers
+      at({ wall: 900, wallState: 6 }, async b => {   // switched on while the phone answers: keeps what it got
+        await b.run(/Read this browser/, 'Read from'); await b.run(/Get older/, 'advanced chat privacy'); A.equal(await b.button(/Get older/).isDisabled(), true);
+        const j = await b.saveFile(); A.equal(j.messages.length, 900); A.equal(j.coverage.ended, 'withheld');
+      }),
     ]);
   },
   async 'proves completeness against WhatsApp’s own export, in every layout'() {
