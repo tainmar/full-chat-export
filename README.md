@@ -44,7 +44,6 @@ The extension makes no network calls of its own and asks for no Chrome permissio
 - It uses WhatsApp Web in a way WhatsApp doesn't support. That may break its terms, and WhatsApp could restrict your account. If you can't risk that, use WhatsApp's own "Export chat".
 - The file holds the messages of everyone in the group. Tell them, share it with care, and delete it when you're done.
 - Install it only from this repository or from our own Chrome Web Store listing, whose identifier is `ecjjjioideecjgepmhaljkafpbhnekhl`. That listing is private while we test it. One with another identifier is not ours.
-- It refuses groups where someone turned on WhatsApp's advanced chat privacy, which blocks exporting. It uses the same rule as WhatsApp's own export, and doesn't look at those messages.
 - It leaves out disappearing and "view once" messages, as WhatsApp Web's own export code does. The file only says how many.
 - It never asks for your phone number, a login code or a QR scan.
 
@@ -60,6 +59,7 @@ Found a problem? Open an issue, but never attach a real chat.
   | `reached-date`, `start-of-history` | It has the whole period |
   | `only-on-phone` | WhatsApp Web can't go further back |
   | `needs-permission` | "All chat history" is off for this browser on the phone |
+  | `withheld` | The group uses advanced chat privacy |
   | `still-loading`, `paused-by-whatsapp`, `phone-stopped-answering`, `request-limit`, `stopped` | Trying again later can bring more |
 
 - **Every message?** **Check nothing is missing** pairs each message in WhatsApp's own export with one in the file. The export's notices ("X added Y") are listed separately, not counted as missing. A file saved without message text leaves them out.
